@@ -1,4 +1,6 @@
-import { ar } from "@/content/ar";
+"use client";
+
+import { useContent } from "@/lib/i18n/client";
 
 const ratios = {
   "1/1": "aspect-square",
@@ -18,6 +20,7 @@ export function PlaceholderImage({
   className?: string;
   dark?: boolean;
 }) {
+  const { ui } = useContent();
   return (
     <div
       className={`relative overflow-hidden rounded-[var(--radius-lg)] ${ratios[ratio]} ${
@@ -26,7 +29,7 @@ export function PlaceholderImage({
           : "bg-sand-100 ring-1 ring-sand-200"
       } ${className}`}
       role="img"
-      aria-label={label ?? ar.common.imageSoon}
+      aria-label={label ?? ui.common.imageSoon}
     >
       <div
         className={`absolute inset-0 opacity-40 ${
@@ -44,7 +47,7 @@ export function PlaceholderImage({
         <span
           className={`text-body-sm ${dark ? "text-gold-300" : "text-muted"}`}
         >
-          {label ?? ar.common.imageSoon}
+          {label ?? ui.common.imageSoon}
         </span>
       </div>
     </div>

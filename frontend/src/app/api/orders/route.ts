@@ -1,9 +1,12 @@
 import { NextResponse, after } from "next/server";
-import { getProduct, products } from "@/content/products";
+import { getContent } from "@/content";
+import { CURRENCY } from "@/content/catalog";
+import { findProduct } from "@/content/products";
 import {
   maskPhoneLocal,
-  normalizeSaudiMobile,
+  normalizeMoroccanMobile,
   phoneForms,
+  phoneError,
   validateName,
 } from "@/lib/phone";
 import {
@@ -17,6 +20,9 @@ import { backendFetch } from "@/lib/backend-api";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+// Orders are stored in Arabic, whatever language the customer used.
+const { products, ui } = getContent("ar");
 
 type BodyLine = {
   slug: string;
@@ -72,23 +78,21 @@ export async function POST(req: Request) {
   const nameErr = validateName(body.name ?? "");
   if (nameErr) {
     return NextResponse.json(
-      { code: "invalid_name", message_ar: nameErr },
+      { code: nameErr, message_ar: ui.errors[nameErr] },
       { status: 422 },
     );
   }
 
-  const national = normalizeSaudiMobile(body.phone ?? "");
+  const national = normalizeMoroccanMobile(body.phone ?? "");
   if (!national) {
+    const phoneErr = phoneError(body.phone ?? "") ?? "phone_invalid";
     return NextResponse.json(
-      {
-        code: "invalid_phone",
-        message_ar: "تأكد من الرقم — لازم جوال سعودي يبدأ بـ 05",
-      },
+      { code: phoneErr, message_ar: ui.errors[phoneErr] },
       { status: 422 },
     );
   }
 
-  // Whitelisted test phone (0500 00 0102) skips MaxMind geo/VPN gate in prod.
+  // Whitelisted test phone (06 00 00 01 02) skips MaxMind geo/VPN gate in prod.
   if (!isPhoneWhitelisted(national)) {
     const geo = await assertOrderAllowedByIp(req.headers);
     if (!geo.ok) {
@@ -102,7 +106,7 @@ export async function POST(req: Request) {
   const lines = body.lines ?? [];
   if (!Array.isArray(lines) || lines.length < 1 || lines.length > 10) {
     return NextResponse.json(
-      { code: "invalid_lines", message_ar: "السلة فاضية أو غير صالحة" },
+      { code: "invalid_lines", message_ar: "السلة خاوية ولا ما صالحاش" },
       { status: 422 },
     );
   }
@@ -111,7 +115,7 @@ export async function POST(req: Request) {
   let subtotal = 0;
 
   for (const line of lines) {
-    const product = products.find((p) => p.slug === line.slug);
+    const product = findProduct(products, line.slug);
     if (!product) {
       return NextResponse.json(
         { code: "unknown_product", message_ar: "منتج غير موجود" },
@@ -126,7 +130,7 @@ export async function POST(req: Request) {
       );
     }
     const bundles = Math.min(10, Math.max(1, Number(line.bundles) || 1));
-    const lineTotal = offer.priceSar * bundles;
+    const lineTotal = offer.priceMad * bundles;
     subtotal += lineTotal;
     items.push({
       product_short_name_ar: product.shortName,
@@ -148,12 +152,12 @@ export async function POST(req: Request) {
     if (body.upsell_slug && body.upsell_slug !== upsell.slug) {
       accepted = false;
     } else {
-      const product = getProduct(upsell.slug);
+      const product = findProduct(products, upsell.slug);
       if (product) {
         const lineTotal = upsellPriceFor(product);
         items.push({
           product_short_name_ar: product.shortName,
-          offer_label_ar: "إكمال النظام · قطعة واحدة",
+          offer_label_ar: ui.upsell.offerLabel,
           bundles: 1,
           total_units: 1,
           line_total_sar: lineTotal,
@@ -175,15 +179,13 @@ export async function POST(req: Request) {
     subtotal_sar: subtotal,
     shipping_sar: 0,
     total_sar: subtotal,
-    currency: "SAR",
+    currency: CURRENCY,
     items,
     created_at: new Date().toISOString(),
     upsell_offer: upsell,
     upsell_expires_at: expires,
     upsell_accepted: accepted,
   };
-
-  saveOrder(order);
 
   try {
     const backend = await backendFetch("/api/orders", {
@@ -192,8 +194,12 @@ export async function POST(req: Request) {
       body: JSON.stringify(body),
     });
     if (backend.ok) {
-      const payload = await backend.json();
-      after(() => sendOrderToSheet(order));
+      const payload = (await backend.json()) as { id: string; order_number: string };
+      // Use the database id and number everywhere, so the thank-you page, the
+      // sheet and the admin all refer to the same order.
+      const saved = { ...order, id: payload.id, order_number: payload.order_number };
+      saveOrder(saved);
+      after(() => sendOrderToSheet(saved));
       return NextResponse.json(payload, {
         status: 201,
         headers: { "Cache-Control": "no-store" },
@@ -203,6 +209,8 @@ export async function POST(req: Request) {
   } catch (err) {
     console.error("[orders] backend persistence unavailable; using local fallback", err);
   }
+
+  saveOrder(order);
 
   // Runs after the response is sent, but the runtime guarantees it completes —
   // so the row (including any accepted upsell) always reaches Google Sheets.

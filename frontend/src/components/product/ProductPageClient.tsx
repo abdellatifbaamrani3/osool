@@ -13,10 +13,9 @@ import {
   Truck,
   Zap,
 } from "lucide-react";
-import { ar } from "@/content/ar";
-import { home } from "@/content/home";
 import type { Product } from "@/content/products";
-import { getOtherProducts } from "@/content/products";
+import { useContent } from "@/lib/i18n/client";
+import { fmt } from "@/lib/i18n/config";
 import { Container } from "@/components/layout/Container";
 import { TrustStrip } from "@/components/commerce/TrustStrip";
 import { OfferSelector } from "@/components/commerce/OfferSelector";
@@ -42,6 +41,8 @@ function splitLeadingLatin(text: string): [string, string] {
   const head = text.slice(0, firstArabic).replace(/[\s+\u2014\u2013-]+$/, "");
   return [head, text.slice(head.length)];
 }
+
+const deliveryIcons = [PhoneCall, Banknote, Package];
 
 function PageImage({
   src,
@@ -76,6 +77,8 @@ function PageImage({
 }
 
 export function ProductPageClient({ product }: { product: Product }) {
+  const { ui, home, pages, products } = useContent();
+  const { pdp } = pages;
   const addOffer = useCart((s) => s.addOffer);
   const isCartOpen = useCart((s) => s.isCartOpen);
   const defaultOffer =
@@ -87,11 +90,11 @@ export function ProductPageClient({ product }: { product: Product }) {
     () => product.offers.find((o) => o.qty === qty) ?? defaultOffer,
     [product.offers, qty, defaultOffer],
   );
-  const others = getOtherProducts(product.slug);
-  const perDay = Math.max(1, Math.round(offer.priceSar / (offer.qty * 30)));
+  const others = products.filter((p) => p.slug !== product.slug);
+  const perDay = Math.max(1, Math.round(offer.priceMad / (offer.qty * 30)));
 
   const onAdd = () => {
-    addOffer(product, offer, 1);
+    addOffer(product.slug, offer.qty);
   };
 
   const causeNumerals = ["", "①", "②", "③"] as const;
@@ -102,11 +105,11 @@ export function ProductPageClient({ product }: { product: Product }) {
       <div className="border-b border-sand-200 bg-ivory">
         <Container className="py-2.5 text-body-sm text-muted">
           <Link href="/" className="transition-colors hover:text-brand-700">
-            {ar.nav.home}
+            {ui.nav.home}
           </Link>
           <span className="mx-2">/</span>
           <Link href="/collection" className="transition-colors hover:text-brand-700">
-            {ar.nav.collection}
+            {ui.nav.collection}
           </Link>
           <span className="mx-2">/</span>
           <span className="font-medium text-brand-900">{product.shortName}</span>
@@ -122,46 +125,39 @@ export function ProductPageClient({ product }: { product: Product }) {
             <div className="order-1 lg:order-2">
               <div className="relative">
                 <PageImage
-                  src={product.pageImages.hero.src}
-                  alt={product.pageImages.hero.alt}
+                  src={product.pageImages.hero}
+                  alt={product.pageAlts.hero}
                   ratio="1/1"
                   className="mx-auto max-w-lg shadow-[var(--shadow-md)] lg:max-w-none"
                   priority
                 />
                 <div className="absolute start-4 top-4 flex flex-col gap-2">
                   <Badge className="bg-brand-900 text-ivory">
-                    {ar.common.causeOf} {causeNumerals[product.causeNumber]} — {product.causeName}
+                    {ui.common.causeOf} {causeNumerals[product.causeNumber]} — {product.causeName}
                   </Badge>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-500 px-3 py-1 text-xs font-semibold text-brand-900 shadow-xs">
                     <Sparkles className="size-3.5" aria-hidden />
-                    معايير صيدلية معلنة
+                    {pdp.badge}
                   </span>
                 </div>
               </div>
 
               {/* Instant Trust Strip below Image on Desktop */}
               <div className="mt-6 hidden grid-cols-3 gap-3 sm:grid">
-                <div className="flex items-center gap-2.5 rounded-[var(--radius-md)] bg-white p-3 ring-1 ring-sand-200">
-                  <Truck className="size-5 shrink-0 text-brand-600" />
-                  <div className="text-xs">
-                    <p className="font-semibold text-brand-900">شحن سريع مجاني</p>
-                    <p className="text-muted">٢ – ٤ أيام للسعودية</p>
+                {[Truck, Banknote, ShieldCheck].map((Icon, i) => (
+                  <div
+                    key={pdp.quickTrust[i].title}
+                    className="flex items-center gap-2.5 rounded-[var(--radius-md)] bg-white p-3 ring-1 ring-sand-200"
+                  >
+                    <Icon className="size-5 shrink-0 text-brand-600" aria-hidden />
+                    <div className="text-xs">
+                      <p className="font-semibold text-brand-900">
+                        {pdp.quickTrust[i].title}
+                      </p>
+                      <p className="text-muted">{pdp.quickTrust[i].sub}</p>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2.5 rounded-[var(--radius-md)] bg-white p-3 ring-1 ring-sand-200">
-                  <Banknote className="size-5 shrink-0 text-brand-600" />
-                  <div className="text-xs">
-                    <p className="font-semibold text-brand-900">الدفع عند الاستلام</p>
-                    <p className="text-muted">كاش عند باب البيت</p>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2.5 rounded-[var(--radius-md)] bg-white p-3 ring-1 ring-sand-200">
-                  <ShieldCheck className="size-5 shrink-0 text-brand-600" />
-                  <div className="text-xs">
-                    <p className="font-semibold text-brand-900">ضمان ذهبي ٣٠ يوم</p>
-                    <p className="text-muted">استرجاع كامل المبلغ</p>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
 
@@ -170,7 +166,7 @@ export function ProductPageClient({ product }: { product: Product }) {
               <div className="flex items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 ring-1 ring-brand-100">
                   <Zap className="size-3.5 fill-gold-500 text-gold-500" />
-                  شحن متوفر اليوم نقدياً عند الاستلام
+                  {pdp.heroPill}
                 </span>
               </div>
 
@@ -181,15 +177,6 @@ export function ProductPageClient({ product }: { product: Product }) {
               <p className="mt-2.5 text-body-lg font-medium text-brand-700">
                 {product.subtitle} — <span className="text-ink-soft">{product.hook}</span>
               </p>
-
-              {/* Verified Rating & Social Proof Anchor */}
-              <div className="mt-3 flex flex-wrap items-center gap-3">
-                <Rating value={4.8} count={128} />
-                <span className="inline-flex items-center gap-1 text-body-sm font-medium text-brand-600">
-                  <Check className="size-4 stroke-[2.5]" aria-hidden />
-                  تقييمات عملاء موثّقة
-                </span>
-              </div>
 
               {/* Key ICP Value Highlights */}
               <ul className="mt-6 space-y-3">
@@ -218,8 +205,8 @@ export function ProductPageClient({ product }: { product: Product }) {
               {/* Offer Selector */}
               <div className="mt-8">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-body-sm font-semibold text-brand-900">اختر باقة العرض المناسبة:</span>
-                  <span className="text-xs text-muted">توصيل مجاني شامل الضريبة</span>
+                  <span className="text-body-sm font-semibold text-brand-900">{pdp.offerTitle}</span>
+                  <span className="text-xs text-muted">{pdp.offerNote}</span>
                 </div>
                 <OfferSelector
                   offers={product.offers}
@@ -230,10 +217,10 @@ export function ProductPageClient({ product }: { product: Product }) {
 
               <div className="mt-4 flex items-center justify-between text-body-sm">
                 <span className="text-muted">
-                  حسبة التكلفة: <LTR className="font-semibold text-brand-900">{perDay}</LTR> {ar.common.sar} فقط باليوم
+                  {fmt(pdp.perDay, { price: perDay, currency: ui.common.currency })}
                 </span>
                 <span className="font-medium text-gold-600">
-                  {offer.qty > 1 ? `عرض المجموعات — توصيل مجاني` : `شحن مجاني`}
+                  {offer.qty > 1 ? pdp.bundleNote : pdp.singleNote}
                 </span>
               </div>
 
@@ -245,28 +232,28 @@ export function ProductPageClient({ product }: { product: Product }) {
                 onClick={onAdd}
                 data-cta="pdp-hero-atc"
               >
-                {ar.cta.addToCart} — <LTR>{offer.priceSar}</LTR> {ar.common.sar} (الدفع عند الاستلام)
+                {ui.cta.addToCart} — <LTR>{offer.priceMad}</LTR> {ui.common.currency} {pdp.codSuffix}
               </Button>
 
               {/* Risk Reversal Guarantee Line */}
               <p className="mt-3 flex items-center justify-center gap-2 text-body-sm font-medium text-brand-700">
                 <ShieldCheck className="size-4 shrink-0 text-gold-600" aria-hidden />
-                {ar.trust.guarantee.sub}
+                {ui.trust.guarantee.sub}
               </p>
 
               {/* Mobile Quick Badges */}
               <div className="mt-4 grid grid-cols-3 gap-2 sm:hidden">
                 <div className="flex flex-col items-center gap-1 rounded-[var(--radius-md)] bg-white p-2.5 text-center ring-1 ring-sand-200">
                   <Banknote className="size-4 text-brand-600" />
-                  <span className="text-[11px] font-medium text-brand-900">{ar.trust.cod.label}</span>
+                  <span className="text-[11px] font-medium text-brand-900">{ui.trust.cod.label}</span>
                 </div>
                 <div className="flex flex-col items-center gap-1 rounded-[var(--radius-md)] bg-white p-2.5 text-center ring-1 ring-sand-200">
                   <Truck className="size-4 text-brand-600" />
-                  <span className="text-[11px] font-medium text-brand-900">شحن سريع مجاني</span>
+                  <span className="text-[11px] font-medium text-brand-900">{ui.common.freeShipping}</span>
                 </div>
                 <div className="flex flex-col items-center gap-1 rounded-[var(--radius-md)] bg-white p-2.5 text-center ring-1 ring-sand-200">
                   <ShieldCheck className="size-4 text-brand-600" />
-                  <span className="text-[11px] font-medium text-brand-900">ضمان ٣٠ يوم</span>
+                  <span className="text-[11px] font-medium text-brand-900">{ui.trust.guarantee.label}</span>
                 </div>
               </div>
 
@@ -282,9 +269,9 @@ export function ProductPageClient({ product }: { product: Product }) {
       <section className="section-pad bg-ivory">
         <Container>
           <SectionHeading
-            eyebrow="لو هذا وضعك… أنت في المكان الصح"
-            title="فهمنا المشكلة من أصلها… وجبنا الحل العلمي"
-            sub="بدون وعود وهمية أو خلطات مجهولة — خطوات واضحة ومكوّنات مكتوبة بالرقم."
+            eyebrow={pdp.problem.eyebrow}
+            title={pdp.problem.title}
+            sub={pdp.problem.sub}
           />
           <div className="mx-auto mt-10 grid max-w-5xl items-stretch gap-6 lg:grid-cols-2">
             
@@ -294,7 +281,7 @@ export function ProductPageClient({ product }: { product: Product }) {
                 <div className="flex items-center gap-2">
                   <span className="flex size-6 items-center justify-center rounded-full bg-urgent text-white text-xs font-bold">!</span>
                   <p className="text-label font-bold tracking-wide text-urgent">
-                    المشكلة الواقعية اللي تعاني منها
+                    {pdp.problem.problemLabel}
                   </p>
                 </div>
                 <ul className="mt-5 space-y-4">
@@ -310,7 +297,7 @@ export function ProductPageClient({ product }: { product: Product }) {
                 </ul>
               </div>
               <p className="mt-6 text-body-sm font-medium text-urgent">
-                شعور مقلق… والحل التقليدي ما جاب نتيجة لأن التركيز ما كان مكتوب.
+                {pdp.problem.problemFooter}
               </p>
             </div>
 
@@ -320,7 +307,7 @@ export function ProductPageClient({ product }: { product: Product }) {
                 <div className="flex items-center gap-2">
                   <span className="flex size-6 items-center justify-center rounded-full bg-brand-600 text-ivory text-xs font-bold">✓</span>
                   <p className="text-label font-bold tracking-wide text-brand-600">
-                    حل أصول بمعايير صيدلية
+                    {pdp.problem.solutionLabel}
                   </p>
                 </div>
                 <h3 className="mt-3 text-h3 font-bold text-brand-900">{product.hook}</h3>
@@ -352,8 +339,8 @@ export function ProductPageClient({ product }: { product: Product }) {
                 href="#offer"
                 className="mt-8 inline-flex items-center gap-2 text-body font-semibold text-brand-700 hover:text-brand-900"
               >
-                <span>ابدأ رحلة الحل الآن</span>
-                <span>←</span>
+                <span>{pdp.problem.solutionCta}</span>
+                <span aria-hidden>{ui.arrow}</span>
               </a>
             </div>
 
@@ -365,11 +352,11 @@ export function ProductPageClient({ product }: { product: Product }) {
       <SplitSection
         id="mechanism"
         reverse={false}
-        eyebrow="كيف يشتغل بالدقيقة"
+        eyebrow={pdp.mechanism.eyebrow}
         title={product.mechanismTitle}
-        imageLabel={`آلية عمل · ${product.shortName}`}
-        imageSrc={product.pageImages.mechanism.src}
-        imageAlt={product.pageImages.mechanism.alt}
+        imageLabel={`${pdp.mechanism.image} · ${product.shortName}`}
+        imageSrc={product.pageImages.mechanism}
+        imageAlt={product.pageAlts.mechanism}
       >
         <ol className="space-y-6">
           {product.mechanismSteps.map((s, i) => (
@@ -394,9 +381,9 @@ export function ProductPageClient({ product }: { product: Product }) {
       <section id="ingredients" className="section-pad bg-sand-100">
         <Container>
           <SectionHeading
-            eyebrow="المكوّنات الفعّالة"
-            title="وش فيه بالضبط، وبأي تركيز بالرقم"
-            sub='ما نكتب "خلاصات طبيعية" مبهمة. كل مادة مكتوبة باسمها العلمي الصريح ونسبتها المئوية.'
+            eyebrow={pdp.ingredients.eyebrow}
+            title={pdp.ingredients.title}
+            sub={pdp.ingredients.sub}
           />
           <div className="mx-auto mt-10 max-w-4xl grid gap-4 sm:grid-cols-2">
             {product.ingredients.map((ing) => (
@@ -425,9 +412,9 @@ export function ProductPageClient({ product }: { product: Product }) {
       <section id="evidence" className="section-pad bg-ivory">
         <Container>
           <SectionHeading
-            eyebrow="بالدليل العلمي"
-            title="الأرقام من المورّد السريري… والحدود الصريحة"
-            sub="نقول لك وين يبدأ الدليل ووين ينتهي. العلم قبل الإعلان."
+            eyebrow={pdp.evidence.eyebrow}
+            title={pdp.evidence.title}
+            sub={pdp.evidence.sub}
           />
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {product.evidence.map((e) => (
@@ -457,10 +444,10 @@ export function ProductPageClient({ product }: { product: Product }) {
           {product.requiresSupplementWarnings ? (
             <div className="mx-auto mt-8 max-w-2xl rounded-[var(--radius-lg)] border border-gold-500/40 bg-gold-100/80 p-6 text-center">
               <p className="text-h3 font-bold text-brand-900">
-                نصيحة أصول الصريحة قبل الشراء:
+                {pdp.ferritin.title}
               </p>
               <p className="mt-2 text-body text-ink-soft">
-                اطلب تحليل فيريتين (مخزون الحديد) من أي مختبر. ما نبيعه ولا ناخذ عليه ريال — بس ننصح به بصدق لتعرف وضعك تماماً.
+                {pdp.ferritin.body}
               </p>
             </div>
           ) : null}
@@ -482,25 +469,18 @@ export function ProductPageClient({ product }: { product: Product }) {
       <section id="comparison" className="section-pad bg-sand-100">
         <Container>
           <SectionHeading
-            eyebrow="مقارنة صريحة"
-            title="ليش أصول مو مثل الزيوت والفيتامينات العشوائية؟"
-            sub="جدول يوضح الفرق بين المعايير الصيدلية والوعود الإعلانية."
+            eyebrow={pdp.comparison.eyebrow}
+            title={pdp.comparison.title}
+            sub={pdp.comparison.sub}
           />
           <div className="mx-auto mt-10 max-w-3xl overflow-hidden rounded-[var(--radius-xl)] bg-white ring-1 ring-sand-200 shadow-sm">
             <div className="grid grid-cols-4 border-b border-sand-200 bg-brand-900 text-body-sm font-bold text-ivory">
-              <div className="p-4">المعيار الأساسي</div>
-              <div className="p-4 text-center text-gold-300">أصول 🌿</div>
-              <div className="p-4 text-center">زيوت شائعة</div>
-              <div className="p-4 text-center">حبوب عشوائية</div>
+              <div className="p-4">{pdp.comparison.columns[0]}</div>
+              <div className="p-4 text-center text-gold-300">{pdp.comparison.columns[1]}</div>
+              <div className="p-4 text-center">{pdp.comparison.columns[2]}</div>
+              <div className="p-4 text-center">{pdp.comparison.columns[3]}</div>
             </div>
-            {[
-              ["تراكيز مكتوبة بالرقم", "✓ مكتوبة صراحة", "— مجهولة", "غالباً لا"],
-              ["يوصل لأصل السبب", "✓ يستهدف البصيلة والمخزون", "الشعرة فقط", "أحياناً"],
-              ["دراسات على المواد", "✓ مثبتة علمياً", "— لا يوجد", "نادراً"],
-              ["الدفع عند الاستلام", "✓ كاش للمندوب", "يختلف", "يختلف"],
-              ["مدة واقعية للنتائج", "✓ معلنة بشفافية", "وعود فورية", "وعود فورية"],
-              ["ضمان استرجاع ٣٠ يوم", "✓ ضمان ذهبي كامل", "لا يوجد", "لا يوجد"],
-            ].map((row) => (
+            {pdp.comparison.rows.map((row) => (
               <div
                 key={row[0]}
                 className="grid grid-cols-4 border-b border-sand-200 text-body-sm last:border-0 hover:bg-sand-100/40"
@@ -515,33 +495,18 @@ export function ProductPageClient({ product }: { product: Product }) {
         </Container>
       </section>
 
-      {/* Customer Reviews & Social Proof */}
-      <section id="reviews" className="section-pad bg-ivory">
-        <Container>
-          <SectionHeading
-            eyebrow={home.reviews.eyebrow}
-            title={home.reviews.title}
-            sub={home.reviews.note}
-          />
-          <div className="mt-10 grid items-start gap-8 lg:grid-cols-[1fr_1.4fr]">
-            <div className="lg:sticky lg:top-28">
-              <PageImage
-                src={product.pageImages.testimonial.src}
-                alt={product.pageImages.testimonial.alt}
-                ratio="4/5"
-                className="mx-auto w-full max-w-md shadow-md lg:max-w-none"
-              />
-              <div className="mt-4 rounded-[var(--radius-lg)] bg-brand-50 p-4 text-center ring-1 ring-brand-100">
-                <Rating value={4.8} count={128} />
-                <p className="mt-1.5 text-xs font-semibold text-brand-800">
-                  تجارب حقيقية من عملاء بالمملكة العربية السعودية
-                </p>
-              </div>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
+      {/* Customer reviews — only once there are real ones */}
+      {home.reviews.items.length > 0 ? (
+        <section id="reviews" className="section-pad bg-ivory">
+          <Container>
+            <SectionHeading
+              eyebrow={home.reviews.eyebrow}
+              title={home.reviews.title}
+            />
+            <div className="mt-10 grid gap-4 md:grid-cols-3">
               {home.reviews.items.slice(0, 6).map((r) => (
                 <article
-                  key={r.name + r.week}
+                  key={r.name + r.when}
                   className="flex flex-col justify-between rounded-[var(--radius-lg)] bg-white p-5 ring-1 ring-sand-200 shadow-sm"
                 >
                   <div>
@@ -552,22 +517,22 @@ export function ProductPageClient({ product }: { product: Product }) {
                     <p className="text-body-sm font-bold text-brand-900">
                       {r.name} · {r.city}
                     </p>
-                    <p className="text-xs text-muted">{r.week}</p>
+                    <p className="text-xs text-muted">{r.when}</p>
                   </div>
                 </article>
               ))}
             </div>
-          </div>
-        </Container>
-      </section>
+          </Container>
+        </section>
+      ) : null}
 
       {/* Journey Timeline */}
       <section id="timeline" className="section-pad bg-brand-50">
         <Container>
           <SectionHeading
-            eyebrow="رحلتك المباشرة مع أصول"
-            title="وش تتوقّع، أسبوع بأسبوع"
-            sub="الاستمرارية اليومية هي السر — وهذه خريطة طريق النتيجة."
+            eyebrow={pdp.timeline.eyebrow}
+            title={pdp.timeline.title}
+            sub={pdp.timeline.sub}
           />
           <ol className="mx-auto mt-10 grid max-w-4xl gap-4 md:grid-cols-4">
             {product.timeline.map((t) => (
@@ -577,7 +542,7 @@ export function ProductPageClient({ product }: { product: Product }) {
               >
                 <div>
                   <span className="inline-block rounded-full bg-gold-100 px-3 py-1 text-xs font-bold text-gold-600">
-                    <LTR>{t.when}</LTR>
+                    {t.when}
                   </span>
                   <p className="mt-3 text-body-sm text-ink-soft leading-relaxed">{t.what}</p>
                 </div>
@@ -585,9 +550,9 @@ export function ProductPageClient({ product }: { product: Product }) {
             ))}
           </ol>
           <p className="mt-8 text-center text-body font-medium text-ink-soft">
-            الاستمرارية هي كل شيء — لهذا باقة الشهرين والثلاثة أشهر هي الخيار الأوفر والأكثر طلباً.{" "}
+            {pdp.timeline.footer}{" "}
             <a href="#offer" className="font-bold text-brand-700 underline underline-offset-4">
-              اختر باقتك الآن
+              {pdp.timeline.cta}
             </a>
           </p>
         </Container>
@@ -597,11 +562,11 @@ export function ProductPageClient({ product }: { product: Product }) {
       <SplitSection
         id="howto"
         reverse
-        eyebrow="طريقة الاستخدام بكل سهولة"
+        eyebrow={pdp.howto.eyebrow}
         title={product.howtoTitle}
-        imageLabel={`طريقة استخدام · ${product.shortName}`}
-        imageSrc={product.pageImages.howto.src}
-        imageAlt={product.pageImages.howto.alt}
+        imageLabel={`${pdp.howto.image} · ${product.shortName}`}
+        imageSrc={product.pageImages.howto}
+        imageAlt={product.pageAlts.howto}
         className="bg-ivory"
       >
         <ol className="space-y-4">
@@ -626,27 +591,13 @@ export function ProductPageClient({ product }: { product: Product }) {
         <Container>
           <div className="mx-auto max-w-3xl rounded-[var(--radius-xl)] bg-brand-50 p-8 ring-1 ring-brand-100 lg:p-10">
             <SectionHeading
-              eyebrow="خطوات التسليم والدفع"
-              title="طلبك يوصلك بكل سهولة وأمان"
+              eyebrow={pdp.delivery.eyebrow}
+              title={pdp.delivery.title}
             />
             <div className="mt-8 grid gap-6 sm:grid-cols-3">
-              {[
-                {
-                  icon: PhoneCall,
-                  title: "١. اتصال تأكيد سريع",
-                  body: "نتواصل معك هاتفياً (٩ص–٩م) لتأكيد العنوان بدقة قبل تجهيز الشحنة.",
-                },
-                {
-                  icon: Banknote,
-                  title: "٢. الدفع عند الاستلام",
-                  body: "تدفع كاش للمندوب عند وصول الشحنة لباب بيتك — بدون أي مخاطرة أو بيانات بطاقة.",
-                },
-                {
-                  icon: Package,
-                  title: "٣. تغليف مقفل ومحايد",
-                  body: "يوصلك الطلب بتغليف آمن ومحايد يضمن الخصوصية التامة 100%.",
-                },
-              ].map(({ icon: Icon, title, body }) => (
+              {pdp.delivery.steps.map(({ title, body }, i) => {
+                const Icon = deliveryIcons[i];
+                return (
                 <div key={title} className="text-center">
                   <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-white text-brand-700 shadow-sm ring-1 ring-brand-100">
                     <Icon className="size-5" aria-hidden strokeWidth={1.75} />
@@ -656,7 +607,8 @@ export function ProductPageClient({ product }: { product: Product }) {
                   </p>
                   <p className="mt-1.5 text-body-sm text-ink-soft leading-relaxed">{body}</p>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </Container>
@@ -685,7 +637,7 @@ export function ProductPageClient({ product }: { product: Product }) {
                   }`}
                 >
                   {active ? (
-                    <Badge className="mb-3 bg-gold-500 text-brand-900">{ar.common.thisProduct}</Badge>
+                    <Badge className="mb-3 bg-gold-500 text-brand-900">{ui.common.thisProduct}</Badge>
                   ) : null}
                   <p className="font-[family-name:var(--font-aref)] text-3xl font-bold text-gold-500">
                     {c.n}
@@ -698,7 +650,7 @@ export function ProductPageClient({ product }: { product: Product }) {
           </div>
           <p className="mt-8 text-center text-body text-gold-300">
             <a href="#system" className="font-semibold underline-offset-4 hover:underline">
-              {ar.common.coverAll}
+              {ui.common.coverAll}
             </a>
           </p>
         </Container>
@@ -708,9 +660,9 @@ export function ProductPageClient({ product }: { product: Product }) {
       <section id="system" className="section-pad bg-brand-50">
         <Container>
           <SectionHeading
-            eyebrow="النظام الكامل"
-            title="تبي تغطية شاملة للأسباب الثلاثة؟"
-            sub="أكمل روتينك بالمنتجات المكملة للسببين الآخرين."
+            eyebrow={pdp.system.eyebrow}
+            title={pdp.system.title}
+            sub={pdp.system.sub}
           />
           <div className="mt-10 grid gap-6 md:grid-cols-2">
             {others.map((p) => (
@@ -726,7 +678,7 @@ export function ProductPageClient({ product }: { product: Product }) {
           <div className="mx-auto max-w-2xl rounded-[var(--radius-xl)] bg-sand-100 p-8 ring-1 ring-sand-200">
             <div className="flex items-center gap-3">
               <ShieldCheck className="size-6 text-brand-700" aria-hidden />
-              <h2 className="text-h3 font-bold text-brand-900">الأمان والاستخدام الموصى به</h2>
+              <h2 className="text-h3 font-bold text-brand-900">{pdp.safetyTitle}</h2>
             </div>
             <ul className="mt-6 space-y-3">
               {product.safety.map((s) => (
@@ -771,7 +723,7 @@ export function ProductPageClient({ product }: { product: Product }) {
       {/* FAQ Accordion */}
       <section id="faq" className="section-pad bg-ivory">
         <Container>
-          <SectionHeading eyebrow="أسئلة وأجوبة" title="كل ما يدور ببالك قبل إضافة المنتج للسلة" />
+          <SectionHeading eyebrow={pdp.faq.eyebrow} title={pdp.faq.title} />
           <div className="mx-auto mt-10 max-w-3xl">
             <Accordion items={product.faq} />
           </div>
@@ -781,10 +733,10 @@ export function ProductPageClient({ product }: { product: Product }) {
       {/* Final High Impact CTA Section */}
       <section className="bg-brand-900 py-20 lg:py-28">
         <Container className="text-center">
-          <Badge className="bg-gold-500 text-brand-900 mb-3">ضمان تجربة ذهبي ٣٠ يوم</Badge>
-          <h2 className="text-h2 font-bold text-ivory">جاهز تبدأ رحلتك من الأصل؟</h2>
+          <Badge className="bg-gold-500 text-brand-900 mb-3">{pdp.final.badge}</Badge>
+          <h2 className="text-h2 font-bold text-ivory">{pdp.final.title}</h2>
           <p className="mx-auto mt-4 max-w-lg text-body-lg text-gold-200">
-            {ar.trust.guarantee.sub} · {ar.trust.cod.sub}
+            {ui.trust.guarantee.sub} · {ui.trust.cod.sub}
           </p>
           <div className="mx-auto mt-8 max-w-3xl">
             <OfferSelector
@@ -801,7 +753,7 @@ export function ProductPageClient({ product }: { product: Product }) {
             onClick={onAdd}
             data-cta="pdp-final-atc"
           >
-            {ar.cta.addToCart} — <LTR>{offer.priceSar}</LTR> {ar.common.sar} (الدفع عند الاستلام)
+            {ui.cta.addToCart} — <LTR>{offer.priceMad}</LTR> {ui.common.currency} {pdp.codSuffix}
           </Button>
           <p className="mt-5 text-body-sm text-gold-300">
             {home.finalCta.reassurance}

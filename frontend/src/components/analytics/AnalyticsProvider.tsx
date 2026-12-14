@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { getProduct } from "@/content/products";
+import { findProduct, singlePriceMad } from "@/content/products";
+import { useContent } from "@/lib/i18n/client";
 import { firePageView, fireViewContent, initTracking } from "@/lib/tracking";
 
 const SESSION_KEY = "osool_admin_analytics_session";
@@ -66,6 +67,7 @@ function send(event_name: string, extra: Record<string, unknown> = {}) {
 }
 
 export function AnalyticsProvider() {
+  const { products } = useContent();
   const pathname = usePathname();
   const search = useSearchParams();
 
@@ -79,9 +81,11 @@ export function AnalyticsProvider() {
     const slug = productSlug(pathname);
     if (slug) {
       send("product_view");
-      const product = getProduct(slug);
-      if (product) fireViewContent(product.sku, product.shortName, product.basePriceSar);
+      const product = findProduct(products, slug);
+      if (product) fireViewContent(product.sku, product.shortName, singlePriceMad(product));
     }
+    // Switching language is not a new view, so `products` is left out.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, search]);
 
   useEffect(() => {

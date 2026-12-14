@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { Banknote } from "lucide-react";
-import { ar } from "@/content/ar";
 import type { Offer, Product } from "@/content/products";
+import { useContent } from "@/lib/i18n/client";
 import { Button } from "@/components/ui/Button";
 import { LTR } from "@/components/ui/LTR";
 import { ProductImage } from "@/components/commerce/ProductImage";
@@ -17,6 +17,7 @@ export function StickyAddToCart({
   offer: Offer;
   onAdd: () => void;
 }) {
+  const { ui } = useContent();
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -56,10 +57,10 @@ export function StickyAddToCart({
           </p>
           <div className="flex items-center gap-2">
             <p className="text-body-sm font-bold tabular-nums text-brand-900">
-              <LTR>{offer.priceSar}</LTR> {ar.common.sar}
+              <LTR>{offer.priceMad}</LTR> {ui.common.currency}
             </p>
             <span className="hidden items-center gap-1 text-[11px] font-medium text-brand-600 sm:inline-flex">
-              <Banknote className="size-3" /> الدفع عند الاستلام · ضمان ٣٠ يوم
+              <Banknote className="size-3" /> {ui.trust.cod.label} · {ui.trust.guarantee.label}
             </span>
           </div>
         </div>
@@ -69,7 +70,7 @@ export function StickyAddToCart({
           data-cta="pdp-sticky-atc"
           className="shrink-0 shadow-[0_4px_14px_rgba(20,72,60,0.25)] font-bold text-body-sm sm:text-body"
         >
-          {ar.cta.addToCart} — <LTR>{offer.priceSar}</LTR> {ar.common.sar}
+          {ui.cta.addToCart} — <LTR>{offer.priceMad}</LTR> {ui.common.currency}
         </Button>
       </div>
     </div>

@@ -1,10 +1,9 @@
-import { home } from "@/content/home";
+import { getServerContent } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
-const { comparison } = home;
-
-export function ComparisonTable() {
+export async function ComparisonTable() {
+  const { comparison } = (await getServerContent()).home;
   return (
     <section id="comparison" className="section-pad bg-ivory">
       <Container>

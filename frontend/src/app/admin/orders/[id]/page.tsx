@@ -38,8 +38,8 @@ type Order = {
 
 const statuses = ["new", "confirmed", "shipped", "delivered", "no_answer", "cancelled", "returned"];
 
-function formatSar(value: number) {
-  return new Intl.NumberFormat("ar-SA").format(value);
+function formatAmount(value: number) {
+  return new Intl.NumberFormat("fr-MA").format(value);
 }
 
 export default function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -143,14 +143,14 @@ export default function AdminOrderDetailPage({ params }: { params: Promise<{ id:
                     </p>
                     <p className="mt-1 text-body-sm text-ink-soft">Quantity: {item.total_units}</p>
                   </div>
-                  <p className="font-medium text-brand-900">{formatSar(item.line_total_sar)} SAR</p>
+                  <p className="font-medium text-brand-900">{formatAmount(item.line_total_sar)} {order.currency ?? "MAD"}</p>
                 </div>
               ))}
             </div>
             <dl className="mt-6 space-y-2 border-t border-sand-200 pt-4 text-body">
-              <div className="flex justify-between"><dt>Products</dt><dd>{formatSar(order.subtotal_sar)} SAR</dd></div>
-              <div className="flex justify-between"><dt>Shipping</dt><dd>{formatSar(order.shipping_sar)} SAR</dd></div>
-              <div className="flex justify-between text-h3 text-brand-900"><dt>Total</dt><dd>{formatSar(order.total_sar)} SAR</dd></div>
+              <div className="flex justify-between"><dt>Products</dt><dd>{formatAmount(order.subtotal_sar)} {order.currency ?? "MAD"}</dd></div>
+              <div className="flex justify-between"><dt>Shipping</dt><dd>{formatAmount(order.shipping_sar)} {order.currency ?? "MAD"}</dd></div>
+              <div className="flex justify-between text-h3 text-brand-900"><dt>Total</dt><dd>{formatAmount(order.total_sar)} {order.currency ?? "MAD"}</dd></div>
             </dl>
           </section>
 

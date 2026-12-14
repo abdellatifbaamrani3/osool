@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ar } from "@/content/ar";
-import { getProduct } from "@/content/products";
+import { findProduct } from "@/content/products";
+import { useContent } from "@/lib/i18n/client";
 import { UPSELL_HOLD_SECONDS, type UpsellOffer } from "@/lib/upsell";
 import { Button } from "@/components/ui/Button";
 import { LTR } from "@/components/ui/LTR";
@@ -17,6 +17,7 @@ type Props = {
 };
 
 export function UpsellModal({ offer, busy, onAccept, onDecline }: Props) {
+  const { ui, products } = useContent();
   const acceptRef = useRef<HTMLButtonElement>(null);
   const finished = useRef(false);
   const onDeclineRef = useRef(onDecline);
@@ -62,7 +63,7 @@ export function UpsellModal({ offer, busy, onAccept, onDecline }: Props) {
 
   const saved = offer.compare_at_sar - offer.price_sar;
   const progress = Math.min(100, (secondsLeft / UPSELL_HOLD_SECONDS) * 100);
-  const product = getProduct(offer.slug);
+  const product = findProduct(products, offer.slug);
 
   function accept() {
     if (busy || finished.current) return;
@@ -81,7 +82,7 @@ export function UpsellModal({ offer, busy, onAccept, onDecline }: Props) {
       <button
         type="button"
         className="absolute inset-0 bg-[rgba(16,26,23,.6)]"
-        aria-label={ar.upsell.decline}
+        aria-label={ui.upsell.decline}
         onClick={decline}
       />
 
@@ -94,27 +95,27 @@ export function UpsellModal({ offer, busy, onAccept, onDecline }: Props) {
         <div className="px-5 pb-8 pt-6 sm:px-7">
           <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-body-sm font-medium text-brand-800 ring-1 ring-brand-100">
             <span aria-hidden>✓</span>
-            {ar.upsell.saved}
+            {ui.upsell.saved}
           </p>
 
           <p className="mt-4 text-body-sm font-medium text-gold-600">
-            {ar.upsell.eyebrow}
+            {ui.upsell.eyebrow}
           </p>
           <h2 id="upsell-title" className="mt-1 text-h2 text-brand-900">
-            {ar.upsell.intro}
+            {ui.upsell.intro}
           </h2>
 
           <p className="mt-2 text-body text-ink-soft" aria-live="off">
-            {ar.upsell.timer}{" "}
+            {ui.upsell.timer}{" "}
             <LTR className="font-medium text-brand-900">{secondsLeft}</LTR>{" "}
-            {ar.upsell.seconds}
+            {ui.upsell.seconds}
           </p>
           <div
             className="mt-2 h-1.5 overflow-hidden rounded-full bg-sand-200"
             aria-hidden
           >
             <div
-              className="h-full origin-right rounded-full bg-brand-600 transition-[width] duration-300 ease-linear motion-reduce:transition-none"
+              className="h-full rounded-full bg-brand-600 transition-[width] duration-300 ease-linear motion-reduce:transition-none"
               style={{ width: `${progress}%` }}
             />
           </div>
@@ -123,34 +124,34 @@ export function UpsellModal({ offer, busy, onAccept, onDecline }: Props) {
             {product ? (
               <ProductImage product={product} ratio="1/1" sizes="220px" />
             ) : (
-              <PlaceholderImage label={offer.short_name} ratio="1/1" />
+              <PlaceholderImage label={offer.slug} ratio="1/1" />
             )}
           </div>
 
           <p className="mt-4 text-center text-h3 text-brand-900">
-            {offer.short_name}
+            {product?.shortName}
           </p>
           <p className="mt-1 text-center text-body-sm text-ink-soft">
-            {ar.upsell.causeOf}: {offer.cause_name}
+            {ui.upsell.causeOf}: {product?.causeName}
           </p>
 
           <div className="mt-3 flex items-baseline justify-center gap-2">
             <span className="text-h1 tabular-nums text-brand-900">
               <LTR>{offer.price_sar}</LTR>
             </span>
-            <span className="text-body text-muted">{ar.common.sar}</span>
+            <span className="text-body text-muted">{ui.common.currency}</span>
             <span className="text-body tabular-nums text-muted line-through">
               <LTR>{offer.compare_at_sar}</LTR>
             </span>
           </div>
           {saved > 0 ? (
             <p className="mt-1 text-center text-body-sm text-brand-700">
-              {ar.upsell.savePrefix} <LTR>{saved}</LTR> {ar.common.sar}
+              {ui.upsell.savePrefix} <LTR>{saved}</LTR> {ui.common.currency}
             </p>
           ) : null}
 
           <p className="mx-auto mt-3 max-w-[36ch] text-center text-body text-ink-soft">
-            {offer.reason}
+            {ui.upsell.reasons[offer.reason_key]}
           </p>
 
           <Button
@@ -164,16 +165,16 @@ export function UpsellModal({ offer, busy, onAccept, onDecline }: Props) {
             data-cta="upsell-accept"
           >
             {busy ? (
-              ar.upsell.accepting
+              ui.upsell.accepting
             ) : (
               <>
-                {ar.upsell.accept} <LTR>{offer.price_sar}</LTR> {ar.common.sar}
+                {ui.upsell.accept} <LTR>{offer.price_sar}</LTR> {ui.common.currency}
               </>
             )}
           </Button>
 
           <p className="mt-4 text-center text-body-sm text-muted">
-            {ar.upsell.reassure}
+            {ui.upsell.reassure}
           </p>
         </div>
       </div>

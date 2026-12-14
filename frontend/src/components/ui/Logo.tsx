@@ -1,6 +1,8 @@
+"use client";
+
 import Link from "next/link";
 import Image from "next/image";
-import { ar } from "@/content/ar";
+import { useContent } from "@/lib/i18n/client";
 
 type Variant = "default" | "inverse" | "mark";
 
@@ -11,6 +13,7 @@ export function Logo({
   variant?: Variant;
   href?: string;
 }) {
+  const { ui } = useContent();
   const inverse = variant === "inverse";
   const markOnly = variant === "mark";
   const markSrc = inverse ? "/brand/osool-mark-light.png" : "/brand/osool-mark-dark.png";
@@ -35,7 +38,7 @@ export function Logo({
 
   if (markOnly) {
     return (
-      <Link href={href} aria-label={ar.brand.nameAr}>
+      <Link href={href} aria-label={ui.brand.nameAr}>
         {tile}
       </Link>
     );
@@ -50,14 +53,14 @@ export function Logo({
             inverse ? "text-ivory" : "text-brand-900"
           }`}
         >
-          {ar.brand.nameAr}
+          {ui.brand.nameAr}
         </span>
         <span
           className={`mt-0.5 text-[10px] font-normal tracking-[0.22em] uppercase lg:text-[11px] ${
             inverse ? "text-gold-200" : "text-muted"
           }`}
         >
-          {ar.brand.nameEn}
+          {ui.brand.nameEn}
         </span>
       </span>
     </Link>

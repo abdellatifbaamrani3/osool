@@ -1,8 +1,6 @@
 import Image from "next/image";
 import { Check } from "lucide-react";
-import { ar } from "@/content/ar";
-import { home } from "@/content/home";
-import { products } from "@/content/products";
+import { getServerContent } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { StickyMobileCta } from "@/components/layout/StickyMobileCta";
 import { TrustStrip } from "@/components/commerce/TrustStrip";
@@ -18,7 +16,8 @@ import { CredentialsStrip } from "@/components/sections/CredentialsStrip";
 import { IngredientSpotlight } from "@/components/sections/IngredientSpotlight";
 import { QuickDiagnosis } from "@/components/sections/QuickDiagnosis";
 
-export default function HomePage() {
+export default async function HomePage() {
+  const { ui, home, products } = await getServerContent();
   return (
     <>
       {/* Hero — copy at start (right), image at end */}
@@ -66,7 +65,7 @@ export default function HomePage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-5 text-body-sm text-muted">{ar.brand.campaign}</p>
+            <p className="mt-5 text-body-sm text-muted">{ui.brand.campaign}</p>
           </div>
           <div className="order-1 lg:order-2">
             <div
@@ -152,7 +151,7 @@ export default function HomePage() {
                 <h3 className="mt-3 text-h3 text-ivory">{c.title}</h3>
                 <p className="mt-2 text-body-sm text-gold-200">{c.body}</p>
                 <p className="mt-5 text-body-sm font-medium text-gold-300">
-                  {c.link} ←
+                  {c.link} {ui.arrow}
                 </p>
               </a>
             ))}
@@ -342,34 +341,32 @@ export default function HomePage() {
         </Container>
       </section>
 
-      {/* Reviews / social proof */}
-      <section id="reviews" className="section-pad bg-sand-100">
-        <Container>
-          <SectionHeading
-            eyebrow={home.reviews.eyebrow}
-            title={home.reviews.title}
-            sub={home.reviews.note}
-          />
-          <div className="mt-6 flex justify-center">
-            <Rating value={home.reviews.average} count={home.reviews.count} />
-          </div>
-          <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {home.reviews.items.map((r) => (
-              <article
-                key={r.name + r.city}
-                className="rounded-[var(--radius-lg)] bg-white p-5 ring-1 ring-sand-200"
-              >
-                <Rating value={r.stars} size="sm" />
-                <p className="mt-3 text-body text-ink-soft">{r.text}</p>
-                <p className="mt-4 text-body-sm font-medium text-brand-900">
-                  {r.name} · {r.city}
-                </p>
-                <p className="text-body-sm text-muted">{r.week}</p>
-              </article>
-            ))}
-          </div>
-        </Container>
-      </section>
+      {/* Customer reviews — only once there are real ones */}
+      {home.reviews.items.length > 0 ? (
+        <section id="reviews" className="section-pad bg-sand-100">
+          <Container>
+            <SectionHeading
+              eyebrow={home.reviews.eyebrow}
+              title={home.reviews.title}
+            />
+            <div className="mt-10 grid gap-4 md:grid-cols-3">
+              {home.reviews.items.map((r) => (
+                <article
+                  key={r.name + r.city}
+                  className="rounded-[var(--radius-lg)] bg-white p-5 ring-1 ring-sand-200"
+                >
+                  <Rating value={r.stars} size="sm" />
+                  <p className="mt-3 text-body text-ink-soft">{r.text}</p>
+                  <p className="mt-4 text-body-sm font-medium text-brand-900">
+                    {r.name} · {r.city}
+                  </p>
+                  <p className="text-body-sm text-muted">{r.when}</p>
+                </article>
+              ))}
+            </div>
+          </Container>
+        </section>
+      ) : null}
 
       {/* Founder */}
       <SplitSection
@@ -384,7 +381,7 @@ export default function HomePage() {
           <p key={p}>{p}</p>
         ))}
         <ButtonLink href="/about" variant="ghost" className="mt-2 px-0">
-          {home.founder.cta} ←
+          {home.founder.cta} {ui.arrow}
         </ButtonLink>
       </SplitSection>
 
@@ -433,7 +430,7 @@ export default function HomePage() {
                 className="flex-1 rounded-[var(--radius-md)] bg-sand-100 px-4 py-3 text-center"
               >
                 <p className="text-label font-medium text-gold-600">
-                  <LTR>{t.when}</LTR>
+                  {t.when}
                 </p>
                 <p className="mt-1 text-body-sm text-ink-soft">{t.what}</p>
               </li>
@@ -472,7 +469,7 @@ export default function HomePage() {
         <Container>
           <SectionHeading eyebrow={home.faq.eyebrow} title={home.faq.title} />
           <div className="mx-auto mt-10 max-w-2xl">
-            <Accordion items={[...home.faq.items]} />
+            <Accordion items={home.faq.items} />
           </div>
         </Container>
       </section>
@@ -501,8 +498,8 @@ export default function HomePage() {
 
       <StickyMobileCta
         href="#quiz"
-        label={ar.cta.stickyHome}
-        note={ar.cta.stickyHomeNote}
+        label={ui.cta.stickyHome}
+        note={ui.cta.stickyHomeNote}
       />
     </>
   );

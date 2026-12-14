@@ -1,12 +1,15 @@
+"use client";
+
 import Link from "next/link";
 import { Banknote, Truck } from "lucide-react";
-import { ar } from "@/content/ar";
-import { singlePriceSar, type Product } from "@/content/products";
+import { singlePriceMad, type Product } from "@/content/products";
+import { useContent } from "@/lib/i18n/client";
 import { Badge } from "@/components/ui/Badge";
 import { LTR } from "@/components/ui/LTR";
 import { ProductImage } from "@/components/commerce/ProductImage";
 
 export function ProductCard({ product }: { product: Product }) {
+  const { ui } = useContent();
   return (
     <Link
       href={`/products/${product.slug}`}
@@ -22,7 +25,7 @@ export function ProductCard({ product }: { product: Product }) {
         />
         <div className="absolute start-3 top-3 flex flex-col gap-1.5">
           <Badge className="bg-brand-900 text-ivory">
-            {ar.common.causeOf} {["", "①", "②", "③"][product.causeNumber]} — {product.causeName}
+            {ui.common.causeOf} {["", "①", "②", "③"][product.causeNumber]} — {product.causeName}
           </Badge>
         </div>
       </div>
@@ -37,22 +40,22 @@ export function ProductCard({ product }: { product: Product }) {
         {/* Quick Trust Pill */}
         <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-muted">
           <span className="inline-flex items-center gap-1 rounded-md bg-sand-100 px-2 py-0.5">
-            <Banknote className="size-3 text-brand-600" /> الدفع عند الاستلام
+            <Banknote className="size-3 text-brand-600" /> {ui.trust.cod.label}
           </span>
           <span className="inline-flex items-center gap-1 rounded-md bg-sand-100 px-2 py-0.5">
-            <Truck className="size-3 text-brand-600" /> شحن مجاني
+            <Truck className="size-3 text-brand-600" /> {ui.common.freeShipping}
           </span>
         </div>
 
         <div className="mt-auto flex items-center justify-between border-t border-sand-200 pt-4">
           <div>
-            <span className="block text-xs text-muted">بداية من</span>
+            <span className="block text-xs text-muted">{ui.common.from}</span>
             <p className="text-body-lg font-bold text-brand-900">
-              <LTR>{singlePriceSar(product)}</LTR> {ar.common.sar}
+              <LTR>{singlePriceMad(product)}</LTR> {ui.common.currency}
             </p>
           </div>
           <span className="inline-flex items-center gap-1 rounded-[var(--radius-md)] bg-brand-50 px-3 py-2 text-body-sm font-semibold text-brand-700 transition-colors group-hover:bg-brand-700 group-hover:text-ivory">
-            {ar.common.learnMore} ←
+            {ui.common.learnMore} {ui.arrow}
           </span>
         </div>
       </div>

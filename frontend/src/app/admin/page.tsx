@@ -32,8 +32,8 @@ const ranges = [
   { label: "Last 30 days", days: 30 },
 ];
 
-function formatSar(value: number) {
-  return new Intl.NumberFormat("ar-SA").format(Math.round(value));
+function formatAmount(value: number) {
+  return new Intl.NumberFormat("fr-MA").format(Math.round(value));
 }
 
 function pct(value: number) {
@@ -201,10 +201,10 @@ export default function AdminDashboardPage() {
         {error ? <p className="mt-6 text-body-sm text-urgent">{error}</p> : null}
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Kpi title="Visitors" value={formatSar(metrics?.kpis.visitors ?? 0)} sub={`${formatSar(metrics?.kpis.page_views ?? 0)} page views`} icon={Users} />
-          <Kpi title="Orders" value={formatSar(metrics?.kpis.orders ?? 0)} sub={`CR ${pct(metrics?.kpis.conversion_rate ?? 0)}`} icon={ShoppingBag} />
-          <Kpi title="Revenue" value={`${formatSar(metrics?.kpis.revenue_sar ?? 0)} SAR`} sub={`AOV ${formatSar(metrics?.kpis.aov_sar ?? 0)} SAR`} icon={TrendingUp} />
-          <Kpi title="Upsell" value={pct(metrics?.kpis.upsell_acceptance_rate ?? 0)} sub={`${formatSar(metrics?.kpis.cta_clicks ?? 0)} CTA clicks`} icon={PackageCheck} />
+          <Kpi title="Visitors" value={formatAmount(metrics?.kpis.visitors ?? 0)} sub={`${formatAmount(metrics?.kpis.page_views ?? 0)} page views`} icon={Users} />
+          <Kpi title="Orders" value={formatAmount(metrics?.kpis.orders ?? 0)} sub={`CR ${pct(metrics?.kpis.conversion_rate ?? 0)}`} icon={ShoppingBag} />
+          <Kpi title="Revenue" value={`${formatAmount(metrics?.kpis.revenue_sar ?? 0)} MAD`} sub={`AOV ${formatAmount(metrics?.kpis.aov_sar ?? 0)} MAD`} icon={TrendingUp} />
+          <Kpi title="Upsell" value={pct(metrics?.kpis.upsell_acceptance_rate ?? 0)} sub={`${formatAmount(metrics?.kpis.cta_clicks ?? 0)} CTA clicks`} icon={PackageCheck} />
         </div>
 
         <div className="mt-8 grid gap-4 lg:grid-cols-3">
@@ -222,7 +222,7 @@ export default function AdminDashboardPage() {
                       }}
                     />
                   </div>
-                  <span className="font-medium text-brand-900">{formatSar(d.revenue_sar)} SAR</span>
+                  <span className="font-medium text-brand-900">{formatAmount(d.revenue_sar)} MAD</span>
                 </div>
               ))}
               {metrics?.daily.length === 0 ? <p className="text-body-sm text-muted">No data yet.</p> : null}
@@ -263,7 +263,7 @@ export default function AdminDashboardPage() {
                     <td className="py-3 font-medium text-brand-900">{p.product_name_ar}</td>
                     <td className="py-3"><LTR>{p.product_sku}</LTR></td>
                     <td className="py-3">{p.units}</td>
-                    <td className="py-3">{formatSar(p.revenue)} SAR</td>
+                    <td className="py-3">{formatAmount(p.revenue)} MAD</td>
                   </tr>
                 ))}
               </tbody>

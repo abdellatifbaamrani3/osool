@@ -3,21 +3,21 @@
 from app.services.capi.hashing import digits_only, hash_name, hash_phone_meta, hash_phone_tiktok
 
 
-def test_saudi_phone_normalises_to_966() -> None:
-    assert digits_only("0551234567") == "966551234567"
-    assert digits_only("+966551234567") == "966551234567"
-    assert digits_only("966551234567") == "966551234567"
+def test_moroccan_phone_normalises_to_212() -> None:
+    assert digits_only("0612345678") == "212612345678"
+    assert digits_only("+212612345678") == "212612345678"
+    assert digits_only("212612345678") == "212612345678"
 
 
 def test_tiktok_phone_hash_keeps_plus() -> None:
-    phone = "0551234567"
+    phone = "0612345678"
     meta = hash_phone_meta(phone)
     tiktok = hash_phone_tiktok(phone)
     assert meta
     assert tiktok
     assert meta != tiktok
-    assert hash_phone_tiktok("+966551234567") == tiktok
-    assert hash_phone_meta("966551234567") == meta
+    assert hash_phone_tiktok("+212612345678") == tiktok
+    assert hash_phone_meta("212612345678") == meta
 
 
 def test_snap_email_and_first_name_vectors() -> None:

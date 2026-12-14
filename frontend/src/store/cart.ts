@@ -2,19 +2,20 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Offer, Product } from "@/content/products";
-import { getProduct } from "@/content/products";
+import {
+  DEFAULT_OFFER_QTY,
+  getCatalogItem,
+  offerPriceMad,
+} from "@/content/catalog";
 
+/** Holds no copy: names and offer titles are looked up in the active language. */
 export type CartLine = {
   key: string;
   slug: string;
   productId: string;
   offerId: string;
-  shortName: string;
-  offerTitle: string;
-  offerDuration: string;
   offerQty: number;
-  unitPriceSar: number;
+  unitPriceMad: number;
   bundles: number;
   causeNumber: number;
 };
@@ -27,17 +28,13 @@ type CartState = {
   closeCart: () => void;
   openCheckout: () => void;
   closeCheckout: () => void;
-  addOffer: (product: Product, offer: Offer, bundles?: number) => void;
+  addOffer: (slug: string, offerQty: number, bundles?: number) => void;
   setBundles: (key: string, bundles: number) => void;
   removeLine: (key: string) => void;
   clear: () => void;
-  totalSar: () => number;
+  totalMad: () => number;
   itemCount: () => number;
 };
-
-function lineKey(slug: string, offerQty: number) {
-  return `${slug}:${offerQty}`;
-}
 
 export const useCart = create<CartState>()(
   persist(
@@ -51,10 +48,13 @@ export const useCart = create<CartState>()(
       openCheckout: () => set({ isCheckoutOpen: true, isCartOpen: true }),
       closeCheckout: () => set({ isCheckoutOpen: false }),
 
-      addOffer: (product, offer, bundles = 1) => {
-        const key = lineKey(product.slug, offer.qty);
-        const existing = get().lines.find((l) => l.key === key);
-        if (existing) {
+      addOffer: (slug, offerQty, bundles = 1) => {
+        const product = getCatalogItem(slug);
+        const unitPriceMad = offerPriceMad(slug, offerQty);
+        if (!product || unitPriceMad === undefined) return;
+
+        const key = `${slug}:${offerQty}`;
+        if (get().lines.some((l) => l.key === key)) {
           set({
             lines: get().lines.map((l) =>
               l.key === key ? { ...l, bundles: l.bundles + bundles } : l,
@@ -65,14 +65,11 @@ export const useCart = create<CartState>()(
         }
         const line: CartLine = {
           key,
-          slug: product.slug,
+          slug,
           productId: product.sku,
-          offerId: `${product.slug}-q${offer.qty}`,
-          shortName: product.shortName,
-          offerTitle: offer.title,
-          offerDuration: offer.duration,
-          offerQty: offer.qty,
-          unitPriceSar: offer.priceSar,
+          offerId: `${slug}-q${offerQty}`,
+          offerQty,
+          unitPriceMad,
           bundles,
           causeNumber: product.causeNumber,
         };
@@ -101,13 +98,14 @@ export const useCart = create<CartState>()(
           isCheckoutOpen: false,
         }),
 
-      totalSar: () =>
-        get().lines.reduce((sum, l) => sum + l.unitPriceSar * l.bundles, 0),
+      totalMad: () =>
+        get().lines.reduce((sum, l) => sum + l.unitPriceMad * l.bundles, 0),
 
       itemCount: () => get().lines.reduce((sum, l) => sum + l.bundles, 0),
     }),
     {
-      name: "osool_cart_v1",
+      // v1 carts held riyal prices and Arabic names, so they are left behind.
+      name: "osool_cart_v2",
       partialize: (s) => ({ lines: s.lines }),
       // Avoid SSR/localStorage races that can 500 product pages in next dev.
       skipHydration: true,
@@ -116,16 +114,5 @@ export const useCart = create<CartState>()(
 );
 
 export function addDefaultOffer(slug: string) {
-  const product = getProduct(slug);
-  if (!product) return;
-  const offer =
-    product.offers.find((o) => o.isDefault) ?? product.offers[1] ?? product.offers[0];
-  useCart.getState().addOffer(product, offer, 1);
-}
-
-export function addSingleUnit(slug: string) {
-  const product = getProduct(slug);
-  if (!product) return;
-  const offer = product.offers.find((o) => o.qty === 1) ?? product.offers[0];
-  useCart.getState().addOffer(product, offer, 1);
+  useCart.getState().addOffer(slug, DEFAULT_OFFER_QTY);
 }

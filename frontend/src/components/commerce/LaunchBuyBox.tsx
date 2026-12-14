@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ar } from "@/content/ar";
-import { getProduct } from "@/content/products";
+import { DEFAULT_OFFER_QTY } from "@/content/catalog";
+import { findProduct } from "@/content/products";
+import { useContent } from "@/lib/i18n/client";
 import { LAUNCH_SERUM_IMAGE, LAUNCH_SERUM_SLUG } from "@/lib/snapSafe";
 import { useCart } from "@/store/cart";
 import { OfferSelector } from "@/components/commerce/OfferSelector";
@@ -11,24 +12,18 @@ import { Button } from "@/components/ui/Button";
 import { LTR } from "@/components/ui/LTR";
 
 export function LaunchBuyBox() {
-  const product = getProduct(LAUNCH_SERUM_SLUG);
+  const { ui, pages, products } = useContent();
+  const product = findProduct(products, LAUNCH_SERUM_SLUG);
   const addOffer = useCart((s) => s.addOffer);
-  const [qty, setQty] = useState(
-    () => product?.offers.find((o) => o.isDefault)?.qty ?? 2,
-  );
+  const [qty, setQty] = useState(DEFAULT_OFFER_QTY);
 
   const offers = useMemo(() => {
     if (!product) return [];
-    return product.offers.map((o) => ({
+    return product.offers.map((o, i) => ({
       ...o,
-      duration:
-        o.qty === 1
-          ? "تكفي شهر واحد"
-          : o.qty === 2
-            ? "تكفي شهرين"
-            : "تكفي ٣ شهور",
+      duration: pages.launch.durations[i],
     }));
-  }, [product]);
+  }, [product, pages]);
 
   const offer = useMemo(
     () => offers.find((o) => o.qty === qty) ?? offers[0],
@@ -42,11 +37,11 @@ export function LaunchBuyBox() {
   const displayProduct = {
     ...selectedProduct,
     imageSrc: LAUNCH_SERUM_IMAGE,
-    imageAlt: "زجاجة سيروم أصول",
+    imageAlt: pages.launch.imageAlt,
   };
 
   function onAdd() {
-    addOffer(selectedProduct, selectedOffer);
+    addOffer(selectedProduct.slug, selectedOffer.qty);
   }
 
   return (
@@ -64,10 +59,10 @@ export function LaunchBuyBox() {
           onClick={onAdd}
           data-cta="launch-atc"
         >
-          {ar.cta.addToCart} — <LTR>{offer.priceSar}</LTR> {ar.common.sar}
+          {ui.cta.addToCart} — <LTR>{offer.priceMad}</LTR> {ui.common.currency}
         </Button>
         <p className="mt-3 text-center text-body-sm text-muted">
-          {ar.trust.cod.label} · {ar.trust.delivery.label} · الأسعار شاملة الضريبة
+          {ui.trust.cod.label} · {ui.trust.delivery.label} · {ui.common.pricesVat}
         </p>
       </div>
       <StickyAddToCart product={displayProduct} offer={offer} onAdd={onAdd} />

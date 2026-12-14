@@ -64,17 +64,17 @@ def _attribution(payload: OrderIn, request: Request) -> dict[str, Any]:
     return {k: v for k, v in incoming.items() if v}
 
 
-def _normalize_saudi_mobile(raw: str) -> tuple[str, str]:
+def _normalize_moroccan_mobile(raw: str) -> tuple[str, str]:
     digits = "".join(ch for ch in raw if ch.isdigit())
-    if digits.startswith("00966"):
+    if digits.startswith("00212"):
         digits = digits[5:]
-    elif digits.startswith("966"):
+    elif digits.startswith("212"):
         digits = digits[3:]
     if digits.startswith("0"):
         digits = digits[1:]
-    if len(digits) != 9 or not digits.startswith("5"):
-        raise AppError(status_code=422, code="invalid_phone", message_ar="تأكد من الرقم — لازم جوال سعودي يبدأ بـ 05")
-    return digits, f"966{digits}"
+    if len(digits) != 9 or digits[0] not in "67":
+        raise AppError(status_code=422, code="invalid_phone", message_ar="تأكد من الرقم — خاص يكون رقم مغربي كيبدا بـ 06 ولا 07")
+    return digits, f"212{digits}"
 
 
 async def _order_number(db: AsyncSession) -> str:
@@ -123,11 +123,34 @@ def _upsell_out(product: Product) -> dict[str, Any]:
         "slug": product.slug,
         "short_name": product.short_name_ar,
         "cause_name": product.cause_name_ar,
-        "reason": "كمّل النظام عشان تغطي الأسباب الثلاثة",
+        "reason": "كمل الروتين باش تغطي الأسباب الثلاثة",
         "price_sar": price,
         "compare_at_sar": compare_at,
         "discount_pct": round((1 - price / compare_at) * 100),
     }
+
+
+def _add_upsell(order: Order, product: Product) -> int:
+    """Append the upsell line and return its price. Totals are the caller's job."""
+    price = _upsell_price(product)
+    order.upsell_accepted = True
+    order.upsell_resolved_at = datetime.now(timezone.utc)
+    order.items.append(
+        OrderItem(
+            product_id=product.id,
+            offer_id=None,
+            kind=ItemKind.upsell,
+            product_name_ar=product.short_name_ar,
+            product_sku=product.sku,
+            offer_label_ar="إكمال الروتين · قطعة وحدة",
+            unit_qty=1,
+            bundles=1,
+            total_units=1,
+            unit_price_sar=price,
+            line_total_sar=price,
+        )
+    )
+    return price
 
 
 async def _load_order(db: AsyncSession, order_id: str) -> Order:
@@ -152,15 +175,15 @@ async def create_order(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     if not payload.lines:
-        raise AppError(status_code=422, code="invalid_lines", message_ar="السلة فاضية أو غير صالحة")
+        raise AppError(status_code=422, code="invalid_lines", message_ar="السلة خاوية ولا ما صالحاش")
 
-    national, e164 = _normalize_saudi_mobile(payload.phone)
+    national, e164 = _normalize_moroccan_mobile(payload.phone)
     intel = await check_ip(request.headers)
     if not intel.ok:
         raise AppError(
             status_code=403,
             code=intel.risk_code or "geo_blocked",
-            message_ar="الطلب متاح داخل السعودية فقط" if intel.risk_code == "geo_blocked" else "عطل الـ VPN أو البروكسي وأعد المحاولة",
+            message_ar="الطلب متاح غير داخل المغرب" if intel.risk_code == "geo_blocked" else "طفي الـ VPN ولا البروكسي وعاود جرب",
         )
 
     slugs = [line.slug for line in payload.lines]
@@ -171,7 +194,7 @@ async def create_order(
     )
     products = result.scalars().unique().all()
     products_by_slug = {p.slug: p for p in products}
-    if len(products_by_slug) != len(set(slugs)):
+    if not set(slugs) <= products_by_slug.keys():
         raise AppError(status_code=422, code="unknown_product", message_ar="منتج غير موجود")
 
     subtotal = 0
@@ -183,7 +206,7 @@ async def create_order(
         subtotal_sar=0,
         shipping_sar=0,
         total_sar=0,
-        currency="SAR",
+        currency="MAD",
         payment_method=PaymentMethod.cod,
         status=OrderStatus.new,
         event_id=payload.event_id or str(uuid.uuid4()),
@@ -221,31 +244,12 @@ async def create_order(
     order.upsell_expires_at = datetime.now(timezone.utc) + timedelta(minutes=UPSELL_VALIDITY_MINUTES)
 
     if payload.upsell_accepted and (payload.upsell_slug is None or payload.upsell_slug == upsell.slug):
-        upsell_total = _upsell_price(upsell)
-        subtotal += upsell_total
-        order.upsell_accepted = True
-        order.upsell_resolved_at = datetime.now(timezone.utc)
-        order.items.append(
-            OrderItem(
-                product_id=upsell.id,
-                offer_id=None,
-                kind=ItemKind.upsell,
-                product_name_ar=upsell.short_name_ar,
-                product_sku=upsell.sku,
-                offer_label_ar="إكمال النظام · قطعة واحدة",
-                unit_qty=1,
-                bundles=1,
-                total_units=1,
-                unit_price_sar=upsell_total,
-                line_total_sar=upsell_total,
-            )
-        )
+        subtotal += _add_upsell(order, upsell)
 
     order.subtotal_sar = subtotal
     order.total_sar = subtotal
     db.add(order)
     await db.commit()
-    await db.refresh(order)
     background.add_task(send_purchase, order.id)
 
     items = [
@@ -274,6 +278,28 @@ async def create_order(
     }
 
 
+@router.post("/orders/{order_id}/upsell")
+async def accept_upsell(order_id: str, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
+    """Add the offered product from the thank-you page, once, before it expires."""
+    order = await _load_order(db, order_id)
+    if order.upsell_accepted:
+        raise AppError(status_code=409, code="already_applied", message_ar="العرض مضاف مسبقاً")
+    if order.upsell_expires_at is None or datetime.now(timezone.utc) > order.upsell_expires_at:
+        raise AppError(status_code=410, code="expired", message_ar="انتهى العرض")
+    product = await db.scalar(
+        select(Product)
+        .where(Product.id == order.upsell_offered_product_id, Product.is_active.is_(True))
+        .options(selectinload(Product.offers))
+    )
+    if product is None:
+        raise AppError(status_code=422, code="unknown_product", message_ar="منتج غير موجود")
+    price = _add_upsell(order, product)
+    order.subtotal_sar += price
+    order.total_sar += price
+    await db.commit()
+    return {"id": str(order.id), "order_number": order.order_number, "total_sar": order.total_sar}
+
+
 @router.get("/orders/{order_id}/summary")
 async def order_summary(order_id: str, db: AsyncSession = Depends(get_db)) -> dict[str, Any]:
     order = await _load_order(db, order_id)
@@ -291,7 +317,7 @@ async def order_summary(order_id: str, db: AsyncSession = Depends(get_db)) -> di
     return {
         "id": str(order.id),
         "order_number": order.order_number,
-        "phone_masked": "05***" + order.phone_national[-4:],
+        "phone_masked": f"0{order.phone_national[0]}***{order.phone_national[-4:]}",
         "phone_e164": order.phone_e164,
         "subtotal_sar": order.subtotal_sar,
         "shipping_sar": order.shipping_sar,

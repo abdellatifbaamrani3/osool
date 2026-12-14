@@ -1,4 +1,4 @@
-"""IP extraction and KSA/VPN checks for orders and analytics."""
+"""IP extraction and Morocco/VPN checks for orders and analytics."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ class IpIntelResult:
 
     @property
     def countable_for_analytics(self) -> bool:
-        if self.ok and self.country == "SA" and not self.skipped:
+        if self.ok and self.country == "MA" and not self.skipped:
             return True
         # Local development rarely has a public visitor IP. Keep dashboards testable
         # without polluting production metrics.
@@ -91,7 +91,7 @@ def _risk_from_maxmind(data: dict[str, Any]) -> str | None:
 async def check_ip(headers: Headers) -> IpIntelResult:
     ip = client_ip_from_headers(headers)
     if not ip or _is_private_or_local(ip):
-        return IpIntelResult(ok=True, ip=ip or "unknown", skipped=True)
+        return IpIntelResult(ok=True, ip=ip, skipped=True)
 
     if not settings.MAXMIND_ACCOUNT_ID or not settings.maxmind_license_key:
         return IpIntelResult(ok=True, ip=ip, skipped=True)
@@ -118,7 +118,7 @@ async def check_ip(headers: Headers) -> IpIntelResult:
         or None
     )
     country = country.upper() if country else None
-    if country != "SA":
+    if country != "MA":
         return IpIntelResult(ok=False, ip=ip, country=country, risk_code="geo_blocked")
 
     risk = _risk_from_maxmind(data)

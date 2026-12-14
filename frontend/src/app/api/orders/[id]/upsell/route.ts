@@ -1,11 +1,16 @@
 import { NextResponse, after } from "next/server";
-import { getProduct } from "@/content/products";
+import { getContent } from "@/content";
+import { findProduct } from "@/content/products";
+import { backendFetch } from "@/lib/backend-api";
 import { getOrder, updateOrder } from "@/lib/orders-store";
 import { sendOrderToSheet } from "@/lib/sheets-webhook";
 import { upsellPriceFor } from "@/lib/upsell";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+// Orders are stored in Arabic, whatever language the customer used.
+const { products, ui } = getContent("ar");
 
 export async function POST(
   req: Request,
@@ -49,7 +54,7 @@ export async function POST(
     );
   }
 
-  const product = getProduct(slug);
+  const product = findProduct(products, slug);
   if (!product) {
     return NextResponse.json(
       { code: "unknown_product", message_ar: "منتج غير موجود" },
@@ -62,7 +67,7 @@ export async function POST(
     ...order.items,
     {
       product_short_name_ar: product.shortName,
-      offer_label_ar: "إكمال النظام · قطعة واحدة",
+      offer_label_ar: ui.upsell.offerLabel,
       bundles: 1,
       total_units: 1,
       line_total_sar: lineTotal,
@@ -87,6 +92,17 @@ export async function POST(
   }
 
   after(() => sendOrderToSheet(updated));
+  // Orders that fell back to local storage are unknown to the backend (404).
+  after(async () => {
+    try {
+      const res = await backendFetch(`/api/orders/${encodeURIComponent(id)}/upsell`, {
+        method: "POST",
+      });
+      if (!res.ok) console.error(`[upsell] backend rejected it: HTTP ${res.status}`);
+    } catch (err) {
+      console.error("[upsell] backend unavailable", err);
+    }
+  });
 
   return NextResponse.json(
     {

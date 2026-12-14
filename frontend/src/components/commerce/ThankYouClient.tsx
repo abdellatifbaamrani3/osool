@@ -18,10 +18,13 @@ import {
   User,
   Check,
 } from "lucide-react";
-import { ar } from "@/content/ar";
-import { home } from "@/content/home";
-import { getCrossSellProducts } from "@/lib/crossSell";
-import { getProduct, type Product } from "@/content/products";
+import type { Content } from "@/content";
+import { findProduct, type Product } from "@/content/products";
+import { getCrossSell } from "@/lib/crossSell";
+import { useContent } from "@/lib/i18n/client";
+import { fmt } from "@/lib/i18n/config";
+import { formatPhoneDisplay } from "@/lib/phone";
+import { WHATSAPP_NUMBER, whatsappLink } from "@/lib/whatsapp";
 import { Container } from "@/components/layout/Container";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { LTR } from "@/components/ui/LTR";
@@ -51,12 +54,12 @@ type Summary = {
   items: SummaryItem[];
 };
 
-/** True when KSA local time is inside our 9am–9pm call window. */
+/** True when Moroccan local time is inside our 9am–9pm call window. */
 function isWithinCallHours(): boolean {
   try {
     const hour = Number(
       new Intl.DateTimeFormat("en-US", {
-        timeZone: "Asia/Riyadh",
+        timeZone: "Africa/Casablanca",
         hour: "numeric",
         hour12: false,
       }).format(new Date()),
@@ -68,15 +71,15 @@ function isWithinCallHours(): boolean {
 }
 
 /** Downloads vCard contact file so user can save OSOOL Confirmation number with 1 tap. */
-function downloadVCard(phoneDigits: string) {
+function downloadVCard(phoneDigits: string, name: string, note: string) {
   const cleanPhone = phoneDigits.replace(/[^\d+]/g, "");
   const vcard = [
     "BEGIN:VCARD",
     "VERSION:3.0",
-    "FN:أصول - تأكيد الطلبات",
-    "ORG:متجر أصول OSOOL",
+    `FN:${name}`,
+    "ORG:OSOOL",
     `TEL;TYPE=CELL,VOICE:+${cleanPhone}`,
-    "NOTE:رقم فريق تأكيد الطلبات والعنوان - متجر أصول",
+    `NOTE:${note}`,
     "END:VCARD",
   ].join("\n");
 
@@ -91,7 +94,33 @@ function downloadVCard(phoneDigits: string) {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Orders are stored in Arabic, so rebuild the label from the product and
+ * quantity. A single unit below list price is the post-checkout offer.
+ */
+function itemText(item: SummaryItem, { ui, products }: Content) {
+  const product = findProduct(products, item.slug);
+  const bundles = item.bundles || 1;
+  const qty = (item.total_units ?? 0) / bundles;
+  const offer = product?.offers.find((o) => o.qty === qty);
+  let label = item.offer_label_ar;
+  if (offer) {
+    label =
+      offer.qty === 1 && item.line_total_sar < offer.priceMad
+        ? ui.upsell.offerLabel
+        : `${offer.title} · ${offer.duration}`;
+  }
+  return {
+    product,
+    name: product?.shortName ?? item.product_short_name_ar,
+    label,
+    bundles,
+  };
+}
+
 export function ThankYouClient({ orderId }: { orderId: string }) {
+  const content = useContent();
+  const { ui, home, products } = content;
   const [order, setOrder] = useState<Summary | null>(null);
   const [missing, setMissing] = useState(false);
   const [withinHours, setWithinHours] = useState(true);
@@ -152,23 +181,32 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
     };
   }, [orderId]);
 
-  const wa = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "9665XXXXXXXX";
-
   const crossSell = useMemo(() => {
     if (!order) return [];
     const orderSlugs = order.items
-      .map((i) => i.slug)
-      .filter((s): s is string => Boolean(s));
-    return getCrossSellProducts(orderSlugs);
-  }, [order]);
+      .map((i) => findProduct(products, i.slug)?.slug)
+      .filter((s) => s !== undefined);
+    return getCrossSell(orderSlugs);
+  }, [order, products]);
 
   const primaryProduct = useMemo(() => {
     const slug = order?.items.find((i) => i.slug)?.slug;
-    return slug ? getProduct(slug) : undefined;
-  }, [order]);
+    return findProduct(products, slug);
+  }, [order, products]);
 
   async function handleAddUpsell(product: Product) {
     if (!order || addingSlug) return;
+    // If the API cannot add it, ask the team on WhatsApp instead.
+    const askOnWhatsApp = () =>
+      window.open(
+        whatsappLink(
+          fmt(ui.thankYou.whatsappAdd, {
+            name: product.shortName,
+            order: order.order_number,
+          }),
+        ),
+        "_blank",
+      );
     setAddingSlug(product.slug);
     setUpsellSuccessMsg(null);
 
@@ -197,29 +235,24 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
           /* ignore */
         }
         setUpsellSuccessMsg(
-          `تمت إضافة «${product.shortName}» لشحنتك بنجاح! 📦🎉`,
+          fmt(ui.thankYou.upsellSuccess, { name: product.shortName }),
         );
       } else {
-        // Fallback: WhatsApp prefilled add-on request
-        const text = `مرحباً أصول، أود إضافة منتج «${product.shortName}» لشحنتي الحالية رقم ${order.order_number}`;
-        window.open(
-          `https://wa.me/${wa}?text=${encodeURIComponent(text)}`,
-          "_blank",
-        );
+        askOnWhatsApp();
       }
     } catch {
-      const text = `مرحباً أصول، أود إضافة منتج «${product.shortName}» لشحنتي الحالية رقم ${order.order_number}`;
-      window.open(
-        `https://wa.me/${wa}?text=${encodeURIComponent(text)}`,
-        "_blank",
-      );
+      askOnWhatsApp();
     } finally {
       setAddingSlug(null);
     }
   }
 
   function handleSaveVCard() {
-    downloadVCard(wa);
+    downloadVCard(
+      WHATSAPP_NUMBER,
+      ui.thankYou.vcardName,
+      ui.thankYou.vcardNote,
+    );
     setVcardSaved(true);
     setTimeout(() => setVcardSaved(false), 5000);
   }
@@ -228,12 +261,12 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
     return (
       <section className="section-pad">
         <Container className="max-w-lg text-center">
-          <h1 className="text-h2 text-brand-900">ما لقينا الطلب</h1>
+          <h1 className="text-h2 text-brand-900">{ui.thankYou.missingTitle}</h1>
           <p className="mt-3 text-body text-ink-soft">
-            لو أكملت الطلب قبل شوي، يمكنك التواصل معنا على الواتساب أو العودة للمتجر.
+            {ui.thankYou.missingBody}
           </p>
           <ButtonLink href="/collection" className="mt-6">
-            {ar.thankYou.backHome}
+            {ui.thankYou.backHome}
           </ButtonLink>
         </Container>
       </section>
@@ -244,22 +277,22 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
     return (
       <section className="section-pad">
         <Container className="max-w-lg text-center text-muted">
-          جاري تحميل بيانات طلبك…
+          {ui.thankYou.loading}
         </Container>
       </section>
     );
   }
 
   const firstName = order.customer_name?.trim().split(/\s+/)[0] ?? "";
-  const phoneDisplay = order.phone_local || order.phone_masked || "";
+  const phoneDisplay = order.phone_local
+    ? formatPhoneDisplay(order.phone_local)
+    : order.phone_masked || "";
   const shipping = order.shipping_sar ?? 0;
   const subtotal = order.subtotal_sar ?? order.total_sar;
 
-  const waConfirmText = `مرحباً فريق أصول، أود تأكيد طلبي رقم #${
-    order.order_number
-  }${
-    order.customer_name ? ` باسم ${order.customer_name}` : ""
-  } وتأكيد شحن العنوان فوراً.`;
+  const waConfirmHref = whatsappLink(
+    fmt(ui.thankYou.whatsappText, { order: `#${order.order_number}` }),
+  );
 
   return (
     <>
@@ -273,24 +306,24 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
 
           <h1 className="mt-4 text-h1 text-ivory">
             {firstName
-              ? `${ar.thankYou.greetingPrefix} ${firstName}! تم استلام طلبك بنجاح 🎉`
-              : ar.thankYou.title}
+              ? fmt(ui.thankYou.titleNamed, { name: firstName })
+              : ui.thankYou.title}
           </h1>
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-body-sm">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-500/10 px-3.5 py-1 text-gold-300 ring-1 ring-gold-500/30">
-              {ar.thankYou.orderNo}: <LTR className="font-semibold text-gold-200">#{order.order_number}</LTR>
+              {ui.thankYou.orderNo}: <LTR className="font-semibold text-gold-200">#{order.order_number}</LTR>
             </span>
             {phoneDisplay ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-ivory/90 ring-1 ring-white/20">
                 <Phone className="size-3.5 text-gold-300" aria-hidden />
-                <span>نتصل بك على: <LTR className="font-medium text-white">{phoneDisplay}</LTR></span>
+                <span>{ui.thankYou.callingOn}: <LTR className="font-medium text-white">{phoneDisplay}</LTR></span>
               </span>
             ) : null}
           </div>
 
           <p className="mt-3 text-body-sm text-ivory/80">
-            الدفع عند الاستلام (كاش للمندوب) · شحن آمن وتغليف محايد 100%
+            {ui.thankYou.heroNote}
           </p>
         </Container>
       </section>
@@ -318,11 +351,11 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                 )}
                 <span>
                   {withinHours
-                    ? ar.thankYou.bannerNowBadge
-                    : ar.thankYou.bannerLaterBadge}
+                    ? ui.thankYou.bannerNowBadge
+                    : ui.thankYou.bannerLaterBadge}
                 </span>
               </div>
-              <span className="text-ivory/70">أوقات الاتصال: 9am - 9pm</span>
+              <span className="text-ivory/70">{ui.thankYou.callHours}</span>
             </div>
 
             <div className="p-6 sm:p-7">
@@ -333,13 +366,13 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                 <div>
                   <h2 className="text-h3 text-brand-900">
                     {withinHours
-                      ? ar.thankYou.bannerNowTitle
-                      : ar.thankYou.bannerLaterTitle}
+                      ? ui.thankYou.bannerNowTitle
+                      : ui.thankYou.bannerLaterTitle}
                   </h2>
                   <p className="mt-2 text-body leading-relaxed text-ink-soft">
                     {withinHours
-                      ? ar.thankYou.bannerNowBody
-                      : ar.thankYou.bannerLaterBody}
+                      ? ui.thankYou.bannerNowBody
+                      : ui.thankYou.bannerLaterBody}
                   </p>
                 </div>
               </div>
@@ -348,7 +381,8 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
               <div className="mt-5 flex items-center gap-3 rounded-xl border border-gold-300 bg-gold-50/80 p-4 text-brand-950">
                 <ShieldCheck className="size-6 shrink-0 text-gold-700" aria-hidden />
                 <p className="text-body-sm font-medium leading-snug">
-                  <strong className="text-brand-900">مهم للغايه:</strong> اتصالاتنا تظهر غالباً من رقم غير محفوّظ لديك. يرجى الرد فوراً لتأكيد العنوان حتى لا تتأخر الشحنة!
+                  <strong className="text-brand-900">{ui.thankYou.callWarningStrong}</strong>{" "}
+                  {ui.thankYou.callWarning}
                 </p>
               </div>
 
@@ -356,15 +390,13 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
               {/* Action CTAs */}
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 <ButtonLink
-                  href={`https://wa.me/${wa}?text=${encodeURIComponent(
-                    waConfirmText,
-                  )}`}
+                  href={waConfirmHref}
                   variant="primary"
                   fullWidth
                   className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-md"
                 >
                   <MessageCircle className="size-5 shrink-0" aria-hidden />
-                  <span>{ar.thankYou.whatsappConfirm}</span>
+                  <span>{ui.thankYou.whatsappConfirm}</span>
                 </ButtonLink>
 
                 <Button
@@ -376,12 +408,12 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                   {vcardSaved ? (
                     <>
                       <Check className="size-4 text-emerald-600" aria-hidden />
-                      <span>تم حفظ الرقم ✓</span>
+                      <span>{ui.thankYou.saveNumberDone}</span>
                     </>
                   ) : (
                     <>
                       <Download className="size-4 text-brand-700" aria-hidden />
-                      <span>{ar.thankYou.saveNumberCta}</span>
+                      <span>{ui.thankYou.saveNumberCta}</span>
                     </>
                   )}
                 </Button>
@@ -389,7 +421,7 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
 
               {vcardSaved ? (
                 <p className="mt-2 text-center text-body-xs font-medium text-emerald-700">
-                  {ar.thankYou.saveNumberToast}
+                  {ui.thankYou.saveNumberToast}
                 </p>
               ) : null}
             </div>
@@ -402,43 +434,41 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
         <Container className="max-w-2xl">
           <div className="text-center">
             <p className="text-label font-medium tracking-wide text-gold-600">
-              تتبع شحنتك
+              {ui.thankYou.trackEyebrow}
             </p>
             <h2 className="mt-1 text-h2 text-brand-900">
-              {ar.thankYou.nextTitle}
+              {ui.thankYou.nextTitle}
             </h2>
           </div>
 
           <div className="mt-8 space-y-4 sm:space-y-0 sm:grid sm:grid-cols-4 sm:gap-3">
             {[
               {
-                step: "١",
-                title: "تم استلام الطلب",
-                sub: "مسجّل بنجاح ✓",
+                title: ui.thankYou.steps.received,
+                sub: ui.thankYou.steps.receivedSub,
                 icon: CheckCircle2,
                 active: true,
                 done: true,
               },
               {
-                step: "٢",
-                title: "اتصال التأكيد",
-                sub: withinHours ? "جاري الاتصال الآن" : "الصباح 9:00am",
+                title: ui.thankYou.steps.call,
+                sub: withinHours
+                  ? ui.thankYou.steps.callNow
+                  : ui.thankYou.steps.callLater,
                 icon: Phone,
                 active: true,
                 done: false,
               },
               {
-                step: "٣",
-                title: "التغليف المحايد",
-                sub: "شحن آمن ومقفل",
+                title: ui.thankYou.steps.pack,
+                sub: ui.thankYou.steps.packSub,
                 icon: Package,
                 active: false,
                 done: false,
               },
               {
-                step: "٤",
-                title: "التسليم والدفع",
-                sub: "تدفع كاش للمندوب",
+                title: ui.thankYou.steps.deliver,
+                sub: ui.thankYou.steps.deliverSub,
                 icon: Truck,
                 active: false,
                 done: false,
@@ -491,17 +521,17 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
             {/* Summary Title */}
             <div className="flex items-center justify-between border-b border-sand-200 bg-sand-100/80 px-6 py-4">
               <h2 className="text-h3 text-brand-900">
-                {ar.thankYou.summaryTitle}
+                {ui.thankYou.summaryTitle}
               </h2>
               <span className="rounded-full bg-brand-50 px-3 py-1 text-body-xs font-semibold text-brand-800 ring-1 ring-brand-200">
-                طلب <LTR>#{order.order_number}</LTR>
+                {ui.thankYou.order} <LTR>#{order.order_number}</LTR>
               </span>
             </div>
 
             {/* Customer Details Block (Name, Phone, Address Confirmation) */}
             <div className="border-b border-sand-200 bg-emerald-50/40 p-6">
               <p className="text-body-xs font-bold uppercase tracking-wider text-emerald-800">
-                {ar.thankYou.customerDetailsTitle}
+                {ui.thankYou.customerDetailsTitle}
               </p>
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -509,10 +539,10 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                   <User className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden />
                   <div>
                     <span className="block text-body-xs font-medium text-muted">
-                      {ar.thankYou.customerNameLabel}
+                      {ui.thankYou.customerNameLabel}
                     </span>
                     <span className="text-body font-semibold text-brand-900">
-                      {order.customer_name || "المستلم"}
+                      {order.customer_name || ui.thankYou.customerNameFallback}
                     </span>
                   </div>
                 </div>
@@ -521,13 +551,13 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                   <Phone className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden />
                   <div>
                     <span className="block text-body-xs font-medium text-muted">
-                      {ar.thankYou.customerPhoneLabel}
+                      {ui.thankYou.customerPhoneLabel}
                     </span>
                     <span className="text-body font-semibold tabular-nums text-brand-900">
                       <LTR>{phoneDisplay || "—"}</LTR>
                     </span>
                     <span className="mt-0.5 block text-body-xs font-medium text-emerald-700">
-                      {ar.thankYou.customerPhoneNote}
+                      {ui.thankYou.customerPhoneNote}
                     </span>
                   </div>
                 </div>
@@ -536,10 +566,10 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                   <Banknote className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden />
                   <div>
                     <span className="block text-body-xs font-medium text-muted">
-                      {ar.thankYou.paymentMethodLabel}
+                      {ui.thankYou.paymentMethodLabel}
                     </span>
                     <span className="text-body-sm font-semibold text-brand-900">
-                      {ar.thankYou.paymentMethodValue}
+                      {ui.thankYou.paymentMethodValue}
                     </span>
                   </div>
                 </div>
@@ -548,10 +578,10 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                   <Lock className="mt-0.5 size-4 shrink-0 text-emerald-700" aria-hidden />
                   <div>
                     <span className="block text-body-xs font-medium text-muted">
-                      {ar.thankYou.packagingLabel}
+                      {ui.thankYou.packagingLabel}
                     </span>
                     <span className="text-body-sm font-semibold text-brand-900">
-                      {ar.thankYou.packagingValue}
+                      {ui.thankYou.packagingValue}
                     </span>
                   </div>
                 </div>
@@ -561,21 +591,21 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
             {/* Items List (Spacious & Clean Layout) */}
             <div className="p-6">
               <p className="text-body-xs font-bold uppercase tracking-wider text-muted">
-                محتويات الطلب
+                {ui.thankYou.contents}
               </p>
               <ul className="mt-3 divide-y divide-sand-200">
                 {order.items.map((item, idx) => {
-                  const itemProduct = item.slug ? getProduct(item.slug) : undefined;
+                  const { product, name, label, bundles } = itemText(item, content);
                   return (
                     <li
-                      key={item.product_short_name_ar + idx}
+                      key={`${item.slug}-${idx}`}
                       className="flex items-center gap-4 py-4 first:pt-0 last:pb-0"
                     >
-                      {itemProduct?.imageSrc ? (
+                      {product ? (
                         <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-sand-100 ring-1 ring-sand-200">
                           <Image
-                            src={itemProduct.imageSrc}
-                            alt={item.product_short_name_ar}
+                            src={product.imageSrc}
+                            alt={product.imageAlt}
                             fill
                             className="object-cover"
                             sizes="64px"
@@ -589,19 +619,19 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
 
                       <div className="min-w-0 flex-1">
                         <p className="text-body font-bold text-brand-900">
-                          {item.product_short_name_ar}
+                          {name}
                         </p>
                         <p className="mt-0.5 text-body-sm text-ink-soft">
-                          {item.offer_label_ar}
+                          {label}
                         </p>
                         <span className="mt-1 inline-block rounded bg-sand-100 px-2 py-0.5 text-body-xs font-medium text-muted">
-                          الكمية: {item.bundles || 1}
+                          {ui.thankYou.quantity}: {bundles}
                         </span>
                       </div>
 
-                      <div className="text-left shrink-0">
+                      <div className="text-end shrink-0">
                         <p className="text-body-lg font-bold tabular-nums text-brand-900">
-                          <LTR>{item.line_total_sar}</LTR> {ar.common.sar}
+                          <LTR>{item.line_total_sar}</LTR> {ui.common.currency}
                         </p>
                       </div>
                     </li>
@@ -613,34 +643,34 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
             {/* Financial Breakdown Box */}
             <div className="border-t border-sand-200 bg-sand-50 p-6 space-y-2.5 text-body-sm">
               <div className="flex justify-between text-ink-soft">
-                <span>{ar.thankYou.subtotal}</span>
+                <span>{ui.thankYou.subtotal}</span>
                 <span className="tabular-nums font-medium text-brand-900">
-                  <LTR>{subtotal}</LTR> {ar.common.sar}
+                  <LTR>{subtotal}</LTR> {ui.common.currency}
                 </span>
               </div>
 
               <div className="flex justify-between text-ink-soft">
-                <span>{ar.thankYou.shipping}</span>
+                <span>{ui.thankYou.shipping}</span>
                 <span className="font-semibold text-emerald-700">
                   {shipping > 0 ? (
                     <>
-                      <LTR>{shipping}</LTR> {ar.common.sar}
+                      <LTR>{shipping}</LTR> {ui.common.currency}
                     </>
                   ) : (
-                    ar.thankYou.free
+                    ui.thankYou.free
                   )}
                 </span>
               </div>
 
               <div className="flex justify-between text-ink-soft">
-                <span>{ar.thankYou.codFee}</span>
-                <span className="font-semibold text-emerald-700">مجاناً 🎁</span>
+                <span>{ui.thankYou.codFee}</span>
+                <span className="font-semibold text-emerald-700">{ui.thankYou.codFeeFree}</span>
               </div>
 
               <div className="flex justify-between border-t border-sand-300 pt-3 text-body-lg font-bold text-brand-900">
-                <span>{ar.thankYou.totalCodLabel}</span>
+                <span>{ui.thankYou.totalCodLabel}</span>
                 <span className="tabular-nums text-emerald-800">
-                  <LTR>{order.total_sar}</LTR> {ar.common.sar}
+                  <LTR>{order.total_sar}</LTR> {ui.common.currency}
                 </span>
               </div>
             </div>
@@ -662,18 +692,20 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
             <div className="text-center max-w-2xl mx-auto">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-gold-100 px-3 py-1 text-body-xs font-semibold text-gold-800">
                 <Sparkles className="size-3.5" aria-hidden />
-                {ar.thankYou.crossTitle}
+                {ui.thankYou.crossEyebrow}
               </span>
               <h2 className="mt-2 text-h2 text-brand-900">
-                أكمل روتينك بأفضل نتيجة وشحنة واحدة
+                {ui.thankYou.crossTitle}
               </h2>
               <p className="mt-2 text-body text-ink-soft">
-                {ar.thankYou.crossBody}
+                {ui.thankYou.crossBody}
               </p>
             </div>
 
             <div className="mt-8 grid gap-6 md:grid-cols-2">
-              {crossSell.map(({ product, reason }) => {
+              {crossSell.map(({ slug, reason }) => {
+                const product = findProduct(products, slug);
+                if (!product) return null;
                 const addPrice = upsellPriceFor(product);
                 const isLoading = addingSlug === product.slug;
 
@@ -710,16 +742,16 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
 
                       {/* Scientific pairing reason */}
                       <div className="mt-4 rounded-xl bg-sand-50 p-3 text-body-sm text-ink-soft ring-1 ring-sand-200">
-                        <strong className="text-brand-900">لماذا يحتاجه روتينك؟ </strong>
-                        {reason}
+                        <strong className="text-brand-900">{ui.thankYou.crossWhy}</strong>{" "}
+                        {ui.crossSell[reason]}
                       </div>
                     </div>
 
                     <div className="mt-6 pt-4 border-t border-sand-200 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <span className="text-body-xs text-muted block">سعر الإضافة مع الشحنة:</span>
+                        <span className="text-body-xs text-muted block">{ui.thankYou.crossPrice}</span>
                         <span className="text-h3 font-bold text-emerald-800 tabular-nums">
-                          <LTR>{addPrice}</LTR> {ar.common.sar}
+                          <LTR>{addPrice}</LTR> {ui.common.currency}
                         </span>
                       </div>
 
@@ -730,11 +762,11 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                         className="bg-emerald-700 hover:bg-emerald-800 text-white"
                       >
                         {isLoading ? (
-                          <span>جاري الإضافة…</span>
+                          <span>{ui.thankYou.adding}</span>
                         ) : (
                           <>
                             <Plus className="size-4" aria-hidden />
-                            <span>{ar.thankYou.crossCta}</span>
+                            <span>{ui.thankYou.crossCta}</span>
                           </>
                         )}
                       </Button>
@@ -753,10 +785,10 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
           <Container className="max-w-4xl">
             <div className="text-center max-w-xl mx-auto">
               <p className="text-label font-medium tracking-wide text-gold-600">
-                {ar.thankYou.resultsEyebrow}
+                {ui.thankYou.resultsEyebrow}
               </p>
               <h2 className="mt-1 text-h2 text-brand-900">
-                {ar.thankYou.resultsTitle}
+                {ui.thankYou.resultsTitle}
               </h2>
             </div>
 
@@ -767,14 +799,14 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                   className="rounded-2xl bg-white p-5 ring-1 ring-brand-100 shadow-sm"
                 >
                   <span className="inline-block rounded-md bg-gold-100 px-2.5 py-0.5 text-body-xs font-bold text-gold-800">
-                    مرحلة {index + 1}: <LTR>{t.when}</LTR>
+                    {ui.thankYou.stage} {index + 1}: {t.when}
                   </span>
                   <p className="mt-3 text-body-sm font-medium text-brand-900">{t.what}</p>
                 </li>
               ))}
             </ol>
             <p className="mt-6 text-center text-body-sm text-ink-soft max-w-2xl mx-auto">
-              {ar.thankYou.resultsNote}
+              {ui.thankYou.resultsNote}
             </p>
           </Container>
         </section>
@@ -790,10 +822,10 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                 <ShieldCheck className="size-7" aria-hidden />
               </div>
               <h3 className="mt-4 text-h3 text-brand-900">
-                {ar.thankYou.guaranteeTitle}
+                {ui.thankYou.guaranteeTitle}
               </h3>
               <p className="mt-2 text-body-sm leading-relaxed text-ink-soft">
-                {ar.thankYou.guaranteeBody}
+                {ui.thankYou.guaranteeBody}
               </p>
             </div>
 
@@ -803,10 +835,10 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                 <Package className="size-6" aria-hidden />
               </div>
               <h3 className="mt-4 text-h3 text-brand-900">
-                {ar.trust.discreet.label}
+                {ui.trust.discreet.label}
               </h3>
               <p className="mt-2 text-body-sm leading-relaxed text-ink-soft">
-                {ar.trust.discreet.sub}
+                {ui.trust.discreet.sub}
               </p>
             </div>
 
@@ -816,54 +848,50 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
                 <MessageCircle className="size-6" aria-hidden />
               </div>
               <h3 className="mt-4 text-h3 text-brand-900">
-                {ar.thankYou.supportTitle}
+                {ui.thankYou.supportTitle}
               </h3>
               <p className="mt-2 text-body-sm leading-relaxed text-ink-soft">
-                {ar.thankYou.supportBody}
+                {ui.thankYou.supportBody}
               </p>
               <a
-                href={`https://wa.me/${wa}?text=${encodeURIComponent(waConfirmText)}`}
+                href={waConfirmHref}
                 target="_blank"
                 rel="noreferrer"
                 className="mt-3 inline-flex items-center gap-1.5 text-body-sm font-semibold text-emerald-700 hover:underline"
               >
-                <span>تواصل مع الدعم الفوري</span>
+                <span>{ui.thankYou.supportCta}</span>
                 <MessageCircle className="size-4" aria-hidden />
               </a>
             </div>
           </div>
 
-          {/* Social Proof Reviews */}
-          <div className="mt-12">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="text-label font-medium tracking-wide text-gold-600">
-                  {ar.thankYou.socialEyebrow}
-                </p>
-                <h2 className="mt-1 text-h2 text-brand-900">
-                  {ar.thankYou.socialTitle}
-                </h2>
+          {/* Customer reviews — only once there are real ones */}
+          {home.reviews.items.length > 0 ? (
+            <div className="mt-12">
+              <p className="text-label font-medium tracking-wide text-gold-600">
+                {home.reviews.eyebrow}
+              </p>
+              <h2 className="mt-1 text-h2 text-brand-900">
+                {home.reviews.title}
+              </h2>
+              <div className="mt-6 grid gap-4 md:grid-cols-3">
+                {home.reviews.items.slice(0, 3).map((r) => (
+                  <article
+                    key={r.name + r.when}
+                    className="rounded-2xl bg-sand-50/70 p-5 ring-1 ring-sand-200"
+                  >
+                    <Rating value={r.stars} size="sm" />
+                    <p className="mt-3 text-body-sm leading-relaxed text-ink-soft">
+                      &ldquo;{r.text}&rdquo;
+                    </p>
+                    <p className="mt-4 text-body-xs font-semibold text-brand-900">
+                      {r.name} · {r.city}
+                    </p>
+                  </article>
+                ))}
               </div>
-              <Rating value={4.8} />
             </div>
-
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
-              {home.reviews.items.slice(0, 3).map((r) => (
-                <article
-                  key={r.name + r.week}
-                  className="rounded-2xl bg-sand-50/70 p-5 ring-1 ring-sand-200"
-                >
-                  <Rating value={r.stars} size="sm" />
-                  <p className="mt-3 text-body-sm leading-relaxed text-ink-soft">
-                    &ldquo;{r.text}&rdquo;
-                  </p>
-                  <p className="mt-4 text-body-xs font-semibold text-brand-900">
-                    {r.name} · {r.city}
-                  </p>
-                </article>
-              ))}
-            </div>
-          </div>
+          ) : null}
 
           <div className="mt-10 text-center">
             <ButtonLink
@@ -871,7 +899,7 @@ export function ThankYouClient({ orderId }: { orderId: string }) {
               variant="secondary"
               className="px-8 py-3"
             >
-              {ar.thankYou.backHome}
+              {ui.thankYou.backHome}
             </ButtonLink>
           </div>
         </Container>

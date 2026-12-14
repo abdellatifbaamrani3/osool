@@ -12,17 +12,21 @@
  * checkout. If SHEETS_WEBHOOK_URL is unset (local/demo) it silently no-ops.
  */
 
-import { products } from "@/content/products";
+import { getContent } from "@/content";
+import { CURRENCY } from "@/content/catalog";
 import type { StoredOrder } from "@/lib/orders-store";
 
-const RIYADH_TIME_ZONE = "Asia/Riyadh";
+const TIME_ZONE = "Africa/Casablanca";
 
-const productsBySlug = new Map(products.map((p) => [p.slug, p]));
+// The sheet always gets the Arabic names, whatever language the customer used.
+const productsBySlug = new Map<string, { name: string; sku: string }>(
+  getContent("ar").products.map((p) => [p.slug, p]),
+);
 
-/** dd/mm/yyyy in Riyadh time, e.g. 01/05/2026. */
+/** dd/mm/yyyy in Moroccan time, e.g. 01/05/2026. */
 function sheetDate(iso: string): string {
   return new Intl.DateTimeFormat("en-GB", {
-    timeZone: RIYADH_TIME_ZONE,
+    timeZone: TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -42,17 +46,17 @@ function orderPayload(order: StoredOrder) {
     date: sheetDate(order.created_at),
     // Stable join key so the upsell update lands on the same row.
     orderid: order.order_number,
-    country: "KSA",
+    country: "Morocco",
     name: order.customer_name,
-    // 966 + national number, e.g. 96650475233.
-    phone: `966${order.phone_national}`,
+    // 212 + national number, e.g. 212612345678.
+    phone: `212${order.phone_national}`,
     product: order.items
       .map((i) => productName(i.slug, i.product_short_name_ar))
       .join("/"),
     sku: order.items.map((i) => sku(i.slug)).join("/"),
     quantity: order.items.map((i) => String(i.total_units)).join("/"),
     "total price": order.total_sar,
-    currency: "SAR",
+    currency: CURRENCY,
     status: "",
   };
 }

@@ -1,27 +1,30 @@
 import type { Metadata } from "next";
-import { ar } from "@/content/ar";
-import { products } from "@/content/products";
+import { getServerContent } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { TrustStrip } from "@/components/commerce/TrustStrip";
 import { ProductCard } from "@/components/commerce/ProductCard";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ButtonLink } from "@/components/ui/Button";
 
-export const metadata: Metadata = {
-  title: ar.nav.collection,
-  description:
-    "ثلاث خطوات لعناية الفروة والجذور — سيروم، قطرات، وأمبولة. اختار سببك أو ابدأ بالنظام الكامل.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { ui, pages } = await getServerContent();
+  return {
+    title: ui.nav.collection,
+    description: pages.collection.metaDescription,
+  };
+}
 
-export default function CollectionPage() {
+export default async function CollectionPage() {
+  const { ui, pages, products } = await getServerContent();
+  const { collection } = pages;
   return (
     <>
       <section className="section-pad bg-ivory pb-10">
         <Container>
           <SectionHeading
-            eyebrow={ar.brand.descriptor}
-            title="ثلاث خطوات. اختار اللي يشبه وضعك."
-            sub="كل منتج يشتغل على سبب واحد. النظام الكامل يغطي الثلاثة."
+            eyebrow={ui.brand.descriptor}
+            title={collection.title}
+            sub={collection.sub}
           />
         </Container>
       </section>
@@ -37,10 +40,9 @@ export default function CollectionPage() {
           </div>
 
           <div className="mt-12 rounded-[var(--radius-xl)] bg-brand-900 px-6 py-10 text-center md:px-10">
-            <h2 className="text-h2 text-ivory">ما تدري وش سببك؟</h2>
+            <h2 className="text-h2 text-ivory">{collection.unsureTitle}</h2>
             <p className="mx-auto mt-3 max-w-lg text-body-lg text-gold-200">
-              ابدأ بالنظام الكامل — سيروم + قطرات + أمبولة. ضمان تجربة ٣٠ يوم
-              وطرق دفع مرنة.
+              {collection.unsureBody}
             </p>
             <ButtonLink
               href="/products/redensyl-biotin-hair-serum"
@@ -49,7 +51,7 @@ export default function CollectionPage() {
               className="mt-6"
               data-cta="collection-start-serum"
             >
-              ابدأ بالسيروم
+              {collection.unsureCta}
             </ButtonLink>
           </div>
         </Container>

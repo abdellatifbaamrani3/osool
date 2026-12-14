@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Aref_Ruqaa, Readex_Pro } from "next/font/google";
-import { ar } from "@/content/ar";
+import { ContentProvider } from "@/lib/i18n/client";
+import { dirFor } from "@/lib/i18n/config";
+import { getServerContent } from "@/lib/i18n/server";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -25,14 +27,17 @@ const arefRuqaa = Aref_Ruqaa({
   display: "swap",
 });
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, ui } = await getServerContent();
+  const { nameAr, nameEn, tagline } = ui.brand;
+  const isArabic = lang === "ar";
+  return {
   metadataBase: new URL("https://osool.shop"),
   title: {
-    default: `${ar.brand.nameAr} | ${ar.brand.nameEn} — ${ar.brand.tagline}`,
-    template: `%s | ${ar.brand.nameAr}`,
+    default: `${isArabic ? `${nameAr} | ${nameEn}` : nameEn} — ${tagline}`,
+    template: `%s | ${isArabic ? nameAr : nameEn}`,
   },
-  description:
-    "أصول — علامة سعودية متخصصة في العناية المتقدمة بالشعر وفروة الرأس: مكوّنات مسمّاة، تراكيز مكتوبة على العلبة، شهادة تحليل عند الطلب، وضمان تجربة ٣٠ يوم. العلم قبل الوعد.",
+  description: ui.brand.metaDescription,
   manifest: "/site.webmanifest",
   icons: {
     icon: [
@@ -47,17 +52,20 @@ export const metadata: Metadata = {
     ],
     shortcut: ["/favicon.ico"],
   },
-};
+  };
+}
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const content = await getServerContent();
+
   return (
     <html
-      lang="ar"
-      dir="rtl"
+      lang={content.lang}
+      dir={dirFor(content.lang)}
       className={`${readex.variable} ${arefRuqaa.variable} h-full antialiased`}
     >
       <head>
@@ -68,6 +76,7 @@ export default function RootLayout({
         <link rel="dns-prefetch" href="https://sc-static.net" />
       </head>
       <body className="flex min-h-full flex-col font-sans">
+        <ContentProvider content={content}>
         <AnnouncementBar />
         <SiteHeader />
         <main className="flex-1">{children}</main>
@@ -77,6 +86,7 @@ export default function RootLayout({
           <AnalyticsProvider />
         </Suspense>
         <CartProvider />
+        </ContentProvider>
       </body>
     </html>
   );

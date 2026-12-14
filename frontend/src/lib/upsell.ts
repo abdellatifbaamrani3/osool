@@ -1,4 +1,12 @@
-import { getProduct, singlePriceSar, type Product } from "@/content/products";
+import type { Content } from "@/content";
+import {
+  AMP,
+  DROPS,
+  SERUM,
+  getCatalogItem,
+  type CatalogItem,
+  type Slug,
+} from "@/content/catalog";
 
 /**
  * Discount applied to the completion offer shown after checkout. Kept modest
@@ -17,83 +25,46 @@ export const UPSELL_HOLD_SECONDS = 14;
  */
 export const UPSELL_VALIDITY_MINUTES = 30;
 
-const SERUM = "redensyl-biotin-hair-serum";
-const DROPS = "iron-bisglycinate-drops";
-const AMP = "pdrn-scalp-ampoule";
-
-/** Why-this-one copy from docs/08 §3.1 */
-const REASON: Record<string, string> = {
-  [`${SERUM}|${AMP}`]:
-    "السيروم يوقظ البصيلة، والأمبولة ترمّم البيئة حولها. هذي الخطوة اللي تفرق.",
-  [`${DROPS}|${SERUM}`]:
-    "القطرات تشتغل من جوّه. السيروم يشتغل على البصيلة. مع بعض أسرع.",
-  [`${AMP}|${SERUM}`]: "رمّمت الفروة — الآن خلّي السيروم يشتغل على البصيلة.",
-  [`${SERUM}+${DROPS}|${AMP}`]: "باقي خطوة واحدة عشان النظام يكتمل.",
-  [`${SERUM}+${AMP}|${DROPS}`]: "باقي سبب واحد: المخزون من الداخل.",
-  [`${DROPS}+${AMP}|${SERUM}`]: "باقي القطعة اللي تشتغل على البصيلة.",
-  all: "علبة إضافية من السيروم — عشان ما تنقطع الاستمرارية.",
-};
+/** Key of the why-this-one copy in `ui.upsell.reasons` (docs/08 §3.1). */
+type UpsellReason = keyof Content["ui"]["upsell"]["reasons"];
 
 export type UpsellOffer = {
-  slug: string;
-  short_name: string;
-  cause_name: string;
-  reason: string;
+  slug: Slug;
+  reason_key: UpsellReason;
   price_sar: number;
   compare_at_sar: number;
   discount_pct: number;
 };
 
-function has(slugs: Set<string>, slug: string) {
-  return slugs.has(slug);
-}
-
 /** Offer price: the product's own single price less the completion discount. */
-export function upsellPriceFor(product: Product): number {
-  const full = singlePriceSar(product);
+export function upsellPriceFor(product: CatalogItem): number {
+  const full = product.prices[0];
   return Math.round((full * (1 - UPSELL_DISCOUNT)) / 10) * 10 - 1;
 }
 
 /** Pick the highest-priority product not already in the order (docs/08 §3.1). */
 export function pickUpsell(orderSlugs: string[]): UpsellOffer {
-  const set = new Set(orderSlugs);
-  let slug = AMP;
-  let reasonKey = "";
+  const ordered = new Set(orderSlugs);
+  const serum = ordered.has(SERUM);
+  const drops = ordered.has(DROPS);
+  const amp = ordered.has(AMP);
 
-  if (has(set, SERUM) && has(set, DROPS) && has(set, AMP)) {
-    slug = SERUM;
-    reasonKey = "all";
-  } else if (has(set, SERUM) && !has(set, DROPS) && !has(set, AMP)) {
-    slug = AMP;
-    reasonKey = `${SERUM}|${AMP}`;
-  } else if (has(set, DROPS) && !has(set, SERUM) && !has(set, AMP)) {
-    slug = SERUM;
-    reasonKey = `${DROPS}|${SERUM}`;
-  } else if (has(set, AMP) && !has(set, SERUM) && !has(set, DROPS)) {
-    slug = SERUM;
-    reasonKey = `${AMP}|${SERUM}`;
-  } else if (has(set, SERUM) && has(set, DROPS) && !has(set, AMP)) {
-    slug = AMP;
-    reasonKey = `${SERUM}+${DROPS}|${AMP}`;
-  } else if (has(set, SERUM) && has(set, AMP) && !has(set, DROPS)) {
-    slug = DROPS;
-    reasonKey = `${SERUM}+${AMP}|${DROPS}`;
-  } else if (has(set, DROPS) && has(set, AMP) && !has(set, SERUM)) {
-    slug = SERUM;
-    reasonKey = `${DROPS}+${AMP}|${SERUM}`;
-  } else {
-    slug = AMP;
-    reasonKey = `${SERUM}|${AMP}`;
-  }
+  let pick: [Slug, UpsellReason];
+  if (serum && drops && amp) pick = [SERUM, "all"];
+  else if (serum && drops) pick = [AMP, "serumdrops_amp"];
+  else if (serum && amp) pick = [DROPS, "serumamp_drops"];
+  else if (drops && amp) pick = [SERUM, "dropsamp_serum"];
+  else if (drops) pick = [SERUM, "drops_serum"];
+  else if (amp) pick = [SERUM, "amp_serum"];
+  else pick = [AMP, "serum_amp"];
 
-  const product = getProduct(slug) as Product;
-  const compareAt = singlePriceSar(product);
+  const [slug, reasonKey] = pick;
+  const product = getCatalogItem(slug) as CatalogItem;
+  const compareAt = product.prices[0];
   const price = upsellPriceFor(product);
   return {
     slug: product.slug,
-    short_name: product.shortName,
-    cause_name: product.causeName,
-    reason: REASON[reasonKey] ?? REASON.all,
+    reason_key: reasonKey,
     price_sar: price,
     compare_at_sar: compareAt,
     discount_pct: Math.round((1 - price / compareAt) * 100),

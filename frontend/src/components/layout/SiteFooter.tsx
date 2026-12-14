@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
-import { ar } from "@/content/ar";
-import { launch } from "@/content/launch";
+import type { Content } from "@/content";
+import { useContent } from "@/lib/i18n/client";
 import { Logo } from "@/components/ui/Logo";
 import { LTR } from "@/components/ui/LTR";
 import { Container } from "./Container";
@@ -17,36 +17,38 @@ type FooterGroup = {
   links: { href: string; label: string }[];
 };
 
-const groups: FooterGroup[] = [
+function footerGroups(ui: Content["ui"]): FooterGroup[] {
+  return [
   {
     id: "shop",
-    title: ar.footer.shop,
+    title: ui.footer.shop,
     links: [
-      { href: "/collection", label: ar.nav.collection },
-      { href: "/#how", label: ar.nav.protocol },
-      { href: "/#proof", label: ar.nav.science },
+      { href: "/collection", label: ui.nav.collection },
+      { href: "/#how", label: ui.nav.protocol },
+      { href: "/#proof", label: ui.nav.science },
     ],
   },
   {
     id: "help",
-    title: ar.footer.help,
+    title: ui.footer.help,
     links: [
-      { href: "/#faq", label: ar.footer.faq },
-      { href: "/#guarantee", label: ar.nav.guarantee },
-      { href: "/contact", label: ar.nav.contact },
+      { href: "/#faq", label: ui.footer.faq },
+      { href: "/#guarantee", label: ui.nav.guarantee },
+      { href: "/contact", label: ui.nav.contact },
     ],
   },
   {
     id: "policies",
-    title: ar.footer.legal,
+    title: ui.footer.legal,
     links: [
-      { href: "/privacy", label: ar.footer.privacy },
-      { href: "/shipping", label: ar.footer.shipping },
-      { href: "/returns", label: ar.footer.returns },
-      { href: "/terms", label: ar.footer.terms },
+      { href: "/privacy", label: ui.footer.privacy },
+      { href: "/shipping", label: ui.footer.shipping },
+      { href: "/returns", label: ui.footer.returns },
+      { href: "/terms", label: ui.footer.terms },
     ],
   },
-];
+  ];
+}
 
 function FooterAccordion({ group }: { group: FooterGroup }) {
   const [open, setOpen] = useState(false);
@@ -88,6 +90,8 @@ function FooterAccordion({ group }: { group: FooterGroup }) {
 }
 
 export function SiteFooter() {
+  const { ui, pages } = useContent();
+  const groups = footerGroups(ui);
   const pathname = usePathname();
   const snapSafe = isLaunchPath(pathname);
   const visibleGroups = snapSafe
@@ -100,13 +104,13 @@ export function SiteFooter() {
         <div className="mb-6 md:mb-0 lg:col-span-1">
           <Logo variant="inverse" href={snapSafe ? "/launch" : "/"} />
           <p className="mt-5 max-w-xs text-body-sm text-gold-200">
-            {snapSafe ? launch.footerBlurb : ar.footer.blurb}
+            {snapSafe ? pages.launch.footerBlurb : ui.footer.blurb}
           </p>
           <a
-            href={`mailto:${ar.footer.email}`}
+            href={`mailto:${ui.footer.email}`}
             className="mt-4 inline-block text-body-sm text-gold-200 hover:text-ivory"
           >
-            {ar.footer.emailLabel}: <LTR>{ar.footer.email}</LTR>
+            {ui.footer.emailLabel}: <LTR>{ui.footer.email}</LTR>
           </a>
         </div>
 
@@ -117,9 +121,9 @@ export function SiteFooter() {
 
       <div className="border-t border-white/10">
         <Container className="flex flex-col gap-2 py-5 text-body-sm text-gold-300 md:flex-row md:items-center md:justify-between">
-          <p>{ar.footer.copyright}</p>
+          <p>{ui.footer.copyright}</p>
           <p>
-            {ar.footer.vat} · {ar.footer.crPlaceholder}
+            {ui.footer.vat} · {ui.footer.country}
           </p>
         </Container>
       </div>

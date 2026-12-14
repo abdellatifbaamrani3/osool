@@ -26,7 +26,7 @@ from app.services.capi.hashing import (
 
 log = logging.getLogger("osool.capi")
 _TIMEOUT = httpx.Timeout(8.0, connect=4.0)
-_COUNTRY = hash_name("sa")  # sha256 of "sa"
+_COUNTRY = hash_name("ma")  # sha256 of "ma"
 
 
 def _attr(order: Order, key: str) -> str | None:

@@ -1,7 +1,7 @@
 "use client";
 
-import { ar } from "@/content/ar";
 import type { Offer } from "@/content/products";
+import { useContent } from "@/lib/i18n/client";
 import { LTR } from "@/components/ui/LTR";
 
 export function OfferSelector({
@@ -15,18 +15,19 @@ export function OfferSelector({
   onChange: (qty: number) => void;
   dark?: boolean;
 }) {
+  const { ui } = useContent();
   return (
     <div
       role="radiogroup"
-      aria-label="اختر العرض"
+      aria-label={ui.common.chooseOffer}
       className="grid gap-3 md:grid-cols-3"
     >
       {offers.map((offer) => {
         const selected = offer.qty === selectedQty;
-        const perUnit = Math.round(offer.priceSar / offer.qty);
+        const perUnit = Math.round(offer.priceMad / offer.qty);
         const save =
           offer.qty > 1
-            ? offer.qty * offers[0].priceSar - offer.priceSar
+            ? offer.qty * offers[0].priceMad - offer.priceMad
             : 0;
 
         return (
@@ -93,11 +94,11 @@ export function OfferSelector({
                     dark ? "text-ivory" : "text-brand-900"
                   }`}
                 >
-                  <LTR>{offer.priceSar}</LTR> {ar.common.sar}
+                  <LTR>{offer.priceMad}</LTR> {ui.common.currency}
                 </p>
                 {save > 0 ? (
                   <span className="rounded bg-gold-500/20 px-1.5 py-0.5 text-xs font-bold text-gold-600">
-                    وفر <LTR>{save}</LTR> ريال
+                    {ui.common.save} <LTR>{save}</LTR> {ui.common.currency}
                   </span>
                 ) : null}
               </div>
@@ -106,7 +107,7 @@ export function OfferSelector({
                   dark ? "text-gold-300" : "text-muted"
                 }`}
               >
-                (<LTR>{perUnit}</LTR> {ar.common.sar} للقطعة)
+                (<LTR>{perUnit}</LTR> {ui.common.currency} {ui.common.perUnit})
               </p>
             </div>
           </button>

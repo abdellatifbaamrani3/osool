@@ -20,16 +20,14 @@ def _maybe_hashed(raw: str) -> str | None:
 
 
 def digits_only(raw: str) -> str:
-    """Saudi mobile → 966XXXXXXXXX (no plus, no leading zeros)."""
+    """Moroccan mobile → 212XXXXXXXXX (no plus, no leading zeros)."""
     s = raw.translate(_ARABIC_DIGITS)
     s = re.sub(r"\D", "", s)
-    if s.startswith("00966"):
+    if s.startswith("00212"):
         s = s[5:]
-    elif s.startswith("966"):
+    elif s.startswith("212"):
         s = s[3:]
-    elif s.startswith("0"):
-        s = s[1:]
-    return "966" + s
+    return "212" + s.removeprefix("0")
 
 
 def hash_phone_meta(raw: str | None) -> str | None:

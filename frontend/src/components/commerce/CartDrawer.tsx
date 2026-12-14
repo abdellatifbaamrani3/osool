@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Banknote, Check, Minus, Plus, ShoppingBag, Trash2, X } from "lucide-react";
-import { ar } from "@/content/ar";
-import { products } from "@/content/products";
-import { getCrossSellProducts } from "@/lib/crossSell";
+import { findProduct } from "@/content/products";
+import { getCrossSell } from "@/lib/crossSell";
+import { useContent } from "@/lib/i18n/client";
 import { addDefaultOffer, useCart } from "@/store/cart";
 import { Button, ButtonLink } from "@/components/ui/Button";
 import { LTR } from "@/components/ui/LTR";
@@ -15,6 +15,7 @@ import { isLaunchPath, launchPackshotSrc } from "@/lib/snapSafe";
 import { usePathname } from "next/navigation";
 
 export function CartDrawer() {
+  const { ui, pages, products } = useContent();
   const {
     lines,
     isCartOpen,
@@ -23,7 +24,7 @@ export function CartDrawer() {
     openCheckout,
     setBundles,
     removeLine,
-    totalSar,
+    totalMad,
     itemCount,
   } = useCart();
   const pathname = usePathname();
@@ -46,38 +47,38 @@ export function CartDrawer() {
 
   if (!isCartOpen) return null;
 
-  const total = totalSar();
+  const total = totalMad();
   const count = itemCount();
   const crossSell = snapSafe
     ? []
-    : getCrossSellProducts(lines.map((l) => l.slug));
+    : getCrossSell(lines.map((l) => l.slug));
   const missingCount = new Set(
     products.map((p) => p.slug).filter((s) => !lines.some((l) => l.slug === s)),
   ).size;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={ar.cart.title}>
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={ui.cart.title}>
       <button
         type="button"
         className="absolute inset-0 bg-[rgba(16,26,23,.45)]"
-        aria-label={ar.common.close}
+        aria-label={ui.common.close}
         onClick={closeCart}
       />
 
       <div className="relative flex h-[100dvh] w-full max-w-[420px] flex-col bg-ivory shadow-[var(--shadow-lg)]">
         <header className="flex h-14 shrink-0 items-center justify-between border-b border-sand-200 px-4">
           <h2 className="text-h3 text-brand-900">
-            {ar.cart.title}
+            {ui.cart.title}
             {count > 0 ? (
               <span className="ms-2 text-muted">
-                (<LTR>({count})</LTR>
+                <LTR>({count})</LTR>
               </span>
             ) : null}
           </h2>
           <button
             type="button"
             className="inline-flex size-11 items-center justify-center rounded-[var(--radius-md)] text-brand-800 hover:bg-brand-50"
-            aria-label={ar.common.close}
+            aria-label={ui.common.close}
             onClick={closeCart}
           >
             <X className="size-5" aria-hidden />
@@ -88,25 +89,28 @@ export function CartDrawer() {
           {lines.length === 0 ? (
             <div className="flex flex-col items-center py-10 text-center">
               <ShoppingBag className="size-12 text-sand-200" aria-hidden />
-              <p className="mt-4 text-h3 text-brand-900">{ar.cart.empty}</p>
+              <p className="mt-4 text-h3 text-brand-900">{ui.cart.empty}</p>
               <p className="mt-2 max-w-xs text-body text-ink-soft">
                 {snapSafe
-                  ? "أضف سيروم أصول من هذه الصفحة."
-                  : ar.cart.emptySub}
+                  ? ui.cart.launchEmptySub
+                  : ui.cart.emptySub}
               </p>
               <ButtonLink
                 href={snapSafe ? "/launch" : "/collection"}
                 className="mt-6"
                 onClick={closeCart}
               >
-                {ar.cta.seeProducts}
+                {ui.cta.seeProducts}
               </ButtonLink>
             </div>
           ) : (
             <>
               <ul className="space-y-4">
                 {lines.map((line) => {
-                  const product = products.find((p) => p.slug === line.slug);
+                  const product = findProduct(products, line.slug);
+                  const offer = product?.offers.find(
+                    (o) => o.qty === line.offerQty,
+                  );
                   return (
                     <li
                       key={line.key}
@@ -121,14 +125,14 @@ export function CartDrawer() {
                                 ? launchPackshotSrc(product.slug, product.imageSrc)
                                 : undefined
                             }
-                            alt={snapSafe ? "سيروم أصول" : undefined}
+                            alt={snapSafe ? pages.launch.imageAlt : undefined}
                             ratio="1/1"
                             className="rounded-none ring-0"
                             sizes="64px"
                           />
                         ) : (
                           <PlaceholderImage
-                            label={line.shortName}
+                            label={line.productId}
                             ratio="1/1"
                             className="rounded-none ring-0"
                           />
@@ -136,27 +140,27 @@ export function CartDrawer() {
                       </div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-body font-medium text-brand-900">
-                        {line.shortName}
+                        {product?.shortName}
                       </p>
                       <p className="text-body-sm text-muted">
-                        {line.offerTitle} · {line.offerDuration}
+                        {offer?.title} · {offer?.duration}
                       </p>
                       <p className="mt-1 text-body font-medium tabular-nums text-brand-900">
                         {line.bundles > 1 ? (
                           <>
                             <LTR>{line.bundles}</LTR> ×{" "}
-                            <LTR>{line.unitPriceSar}</LTR> ={" "}
+                            <LTR>{line.unitPriceMad}</LTR> ={" "}
                           </>
                         ) : null}
-                        <LTR>{line.unitPriceSar * line.bundles}</LTR>{" "}
-                        {ar.common.sar}
+                        <LTR>{line.unitPriceMad * line.bundles}</LTR>{" "}
+                        {ui.common.currency}
                       </p>
                       <div className="mt-2 flex items-center gap-2">
                         <div className="inline-flex items-center rounded-[var(--radius-md)] border border-sand-200">
                           <button
                             type="button"
                             className="inline-flex size-9 items-center justify-center"
-                            aria-label={ar.cart.decrease}
+                            aria-label={ui.cart.decrease}
                             onClick={() =>
                               setBundles(line.key, line.bundles - 1)
                             }
@@ -169,7 +173,7 @@ export function CartDrawer() {
                           <button
                             type="button"
                             className="inline-flex size-9 items-center justify-center"
-                            aria-label={ar.cart.increase}
+                            aria-label={ui.cart.increase}
                             onClick={() =>
                               setBundles(line.key, line.bundles + 1)
                             }
@@ -180,7 +184,7 @@ export function CartDrawer() {
                         <button
                           type="button"
                           className="inline-flex size-9 items-center justify-center rounded-[var(--radius-md)] text-muted hover:bg-urgent-bg hover:text-urgent"
-                          aria-label={ar.cart.remove}
+                          aria-label={ui.cart.remove}
                           onClick={() => removeLine(line.key)}
                         >
                           <Trash2 className="size-4" aria-hidden />
@@ -197,15 +201,18 @@ export function CartDrawer() {
                 {crossSell.length > 0 ? (
                   <>
                     <h3 className="text-h3 text-brand-900">
-                      {ar.cart.crossSellTitle}
+                      {ui.cart.crossSellTitle}
                     </h3>
                     <p className="mt-1 text-body-sm text-ink-soft">
                       {missingCount === 1
-                        ? ar.cart.crossSellSubOne
-                        : ar.cart.crossSellSubTwo}
+                        ? ui.cart.crossSellSubOne
+                        : ui.cart.crossSellSubTwo}
                     </p>
                     <ul className="mt-4 space-y-3">
-                      {crossSell.map(({ product, reason }) => (
+                      {crossSell.map(({ slug, reason }) => {
+                        const product = findProduct(products, slug);
+                        if (!product) return null;
+                        return (
                         <li
                           key={product.slug}
                           className="flex gap-3 rounded-[var(--radius-lg)] bg-white p-3 ring-1 ring-sand-200"
@@ -223,11 +230,11 @@ export function CartDrawer() {
                               {product.shortName}
                             </p>
                             <p className="text-label text-gold-600">
-                              السبب {["", "①", "②", "③"][product.causeNumber]} —{" "}
+                              {ui.cart.cause} {["", "①", "②", "③"][product.causeNumber]} —{" "}
                               {product.causeName}
                             </p>
                             <p className="mt-1 text-body-sm text-ink-soft">
-                              {reason}
+                              {ui.crossSell[reason]}
                             </p>
                             <div className="mt-2 flex items-center justify-between gap-2">
                               <p className="text-body-sm font-medium text-brand-900">
@@ -235,9 +242,9 @@ export function CartDrawer() {
                                   {(
                                     product.offers.find((o) => o.isDefault) ??
                                     product.offers[0]
-                                  ).priceSar}
+                                  ).priceMad}
                                 </LTR>{" "}
-                                {ar.common.sar}
+                                {ui.common.currency}
                               </p>
                               <Button
                                 size="sm"
@@ -259,21 +266,22 @@ export function CartDrawer() {
                                 {addedSlug === product.slug ? (
                                   <>
                                     <Check className="size-4" aria-hidden />
-                                    {ar.cta.added}
+                                    {ui.cta.added}
                                   </>
                                 ) : (
-                                  ar.cta.addToCart
+                                  ui.cta.addToCart
                                 )}
                               </Button>
                             </div>
                           </div>
                         </li>
-                      ))}
+                        );
+                      })}
                     </ul>
                   </>
                 ) : (
                   <div className="rounded-[var(--radius-lg)] bg-brand-50 p-4 text-body-sm text-brand-800 ring-1 ring-brand-100">
-                    {ar.cart.systemComplete}
+                    {ui.cart.systemComplete}
                   </div>
                 )}
               </div>
@@ -281,15 +289,15 @@ export function CartDrawer() {
 
               <ul className="mt-6 space-y-2 text-body-sm text-brand-700">
                 <li className="flex items-center gap-2">
-                  <Check className="size-4" aria-hidden /> {ar.trust.cod.label}
+                  <Check className="size-4" aria-hidden /> {ui.trust.cod.label}
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="size-4" aria-hidden />{" "}
-                  {ar.trust.delivery.label}
+                  {ui.trust.delivery.label}
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="size-4" aria-hidden />{" "}
-                  {ar.trust.discreet.label}
+                  {ui.trust.discreet.label}
                 </li>
               </ul>
             </>
@@ -301,12 +309,12 @@ export function CartDrawer() {
           style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom))" }}
         >
           <div className="flex items-baseline justify-between">
-            <span className="text-body text-ink-soft">{ar.cart.total}</span>
+            <span className="text-body text-ink-soft">{ui.cart.total}</span>
             <span className="text-h3 tabular-nums text-brand-900">
-              <LTR>{total}</LTR> {ar.common.sar}
+              <LTR>{total}</LTR> {ui.common.currency}
             </span>
           </div>
-          <p className="mt-1 text-body-sm text-muted">{ar.cart.freeShip}</p>
+          <p className="mt-1 text-body-sm text-muted">{ui.cart.freeShip}</p>
           <Button
             size="xl"
             fullWidth
@@ -315,11 +323,11 @@ export function CartDrawer() {
             onClick={openCheckout}
             data-cta="cart-checkout"
           >
-            {ar.cta.checkout}
+            {ui.cta.checkout}
           </Button>
           <p className="mt-2 flex items-center justify-center gap-1.5 text-body-sm text-muted">
             <Banknote className="size-4" aria-hidden />
-            {ar.cart.codNote}
+            {ui.cart.codNote}
           </p>
           {lines.length === 0 || snapSafe ? null : (
             <p className="mt-2 text-center">
@@ -328,7 +336,7 @@ export function CartDrawer() {
                 className="text-body-sm text-brand-700 underline"
                 onClick={closeCart}
               >
-                {ar.cta.continueShopping}
+                {ui.cta.continueShopping}
               </Link>
             </p>
           )}

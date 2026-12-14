@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { ThankYouClient } from "@/components/commerce/ThankYouClient";
+import { getServerContent } from "@/lib/i18n/server";
 
-export const metadata: Metadata = {
-  title: "تم الطلب",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return {
+    title: (await getServerContent()).ui.thankYou.metaTitle,
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function ThankYouPage({
   params,

@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { launch } from "@/content/launch";
-import { ar } from "@/content/ar";
+import { getServerContent } from "@/lib/i18n/server";
 import { LAUNCH_SERUM_IMAGE } from "@/lib/snapSafe";
 import { Accordion } from "@/components/ui/Accordion";
 import { Container } from "@/components/layout/Container";
@@ -10,7 +9,9 @@ import { TrustStrip } from "@/components/commerce/TrustStrip";
 import { LaunchBuyBox } from "@/components/commerce/LaunchBuyBox";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
-export const metadata: Metadata = {
+export async function generateMetadata(): Promise<Metadata> {
+  const { launch } = (await getServerContent()).pages;
+  return {
   title: launch.metaTitle,
   description: launch.metaDescription,
   robots: { index: true, follow: true },
@@ -34,9 +35,12 @@ export const metadata: Metadata = {
     description: launch.metaDescription,
     images: [`https://osool.shop${LAUNCH_SERUM_IMAGE}`],
   },
-};
+  };
+}
 
-export default function LaunchPage() {
+export default async function LaunchPage() {
+  const { ui, pages } = await getServerContent();
+  const { launch } = pages;
   return (
     <>
       <section className="section-pad bg-ivory pb-10">
@@ -133,23 +137,23 @@ export default function LaunchPage() {
         <Container>
           <SectionHeading title={launch.faqTitle} />
           <div className="mx-auto mt-10 max-w-3xl">
-            <Accordion items={[...launch.faq]} />
+            <Accordion items={launch.faq} />
           </div>
           <p className="mx-auto mt-10 max-w-xl text-center text-body-sm text-muted">
             <Link href="/privacy" className="underline hover:text-brand-700">
-              {ar.footer.privacy}
+              {ui.footer.privacy}
             </Link>
             {" · "}
             <Link href="/terms" className="underline hover:text-brand-700">
-              {ar.footer.terms}
+              {ui.footer.terms}
             </Link>
             {" · "}
             <Link href="/returns" className="underline hover:text-brand-700">
-              {ar.footer.returns}
+              {ui.footer.returns}
             </Link>
             {" · "}
             <Link href="/shipping" className="underline hover:text-brand-700">
-              {ar.footer.shipping}
+              {ui.footer.shipping}
             </Link>
           </p>
         </Container>

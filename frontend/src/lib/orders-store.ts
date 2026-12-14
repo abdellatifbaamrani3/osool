@@ -12,7 +12,7 @@ export type StoredOrder = {
   subtotal_sar: number;
   shipping_sar: number;
   total_sar: number;
-  currency: "SAR";
+  currency: "MAD";
   items: {
     product_short_name_ar: string;
     offer_label_ar: string;

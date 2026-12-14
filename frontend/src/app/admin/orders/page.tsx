@@ -12,6 +12,7 @@ type Order = {
   customer_name: string;
   phone_e164: string;
   total_sar: number;
+  currency?: string;
   status: string;
   payment_method: string;
   upsell_accepted: boolean;
@@ -22,8 +23,8 @@ type Order = {
 
 const statuses = ["", "new", "confirmed", "shipped", "delivered", "no_answer", "cancelled", "returned"];
 
-function formatSar(value: number) {
-  return new Intl.NumberFormat("ar-SA").format(value);
+function formatAmount(value: number) {
+  return new Intl.NumberFormat("fr-MA").format(value);
 }
 
 function startFor(days: number) {
@@ -154,7 +155,7 @@ export default function AdminOrdersPage() {
                         <p key={i.sku + i.qty}>{i.name} × {i.qty}</p>
                       ))}
                     </td>
-                    <td className="p-4 font-medium text-brand-900">{formatSar(o.total_sar)} SAR</td>
+                    <td className="p-4 font-medium text-brand-900">{formatAmount(o.total_sar)} {o.currency ?? "MAD"}</td>
                     <td className="p-4">{o.status}</td>
                     <td className="p-4">
                       {o.risk_flag ? (

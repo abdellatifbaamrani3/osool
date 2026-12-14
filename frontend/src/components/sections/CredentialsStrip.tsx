@@ -1,13 +1,12 @@
 import { ShieldCheck, FileText, Scale, MessageCircle } from "lucide-react";
-import { home } from "@/content/home";
+import { getServerContent } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 
-const { credentials } = home;
-
 const icons = [ShieldCheck, FileText, Scale, MessageCircle] as const;
 
-export function CredentialsStrip() {
+export async function CredentialsStrip() {
+  const { credentials } = (await getServerContent()).home;
   return (
     <section id="credentials" className="section-pad bg-brand-50">
       <Container>

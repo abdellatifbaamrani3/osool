@@ -1,19 +1,18 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { Check, Clock } from "lucide-react";
-import { home } from "@/content/home";
-import { ar } from "@/content/ar";
+import { getServerContent } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ButtonLink } from "@/components/ui/Button";
 
-export const metadata: Metadata = {
-  title: "من نحن",
-  description:
-    "أصول — بيت سعودي للمكمّلات والعناية بالشعر يشتغل بمعايير صيدلية: مكوّنات مسمّاة، تراكيز مكتوبة، وشهادة تحليل عند الطلب.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { about } = (await getServerContent()).pages;
+  return { title: about.metaTitle, description: about.metaDescription };
+}
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const { ui, home } = await getServerContent();
   return (
     <>
       {/* Story */}
@@ -118,9 +117,9 @@ export default function AboutPage() {
       {/* CTA */}
       <section className="bg-brand-900 py-20 lg:py-28">
         <Container className="text-center">
-          <h2 className="text-h2 text-ivory">{ar.brand.tagline}</h2>
+          <h2 className="text-h2 text-ivory">{ui.brand.tagline}</h2>
           <p className="mx-auto mt-4 max-w-lg text-body-lg text-gold-200">
-            {ar.brand.campaign}
+            {ui.brand.campaign}
           </p>
           <ButtonLink
             href="/collection"
@@ -129,7 +128,7 @@ export default function AboutPage() {
             className="mt-8"
             data-cta="about-cta"
           >
-            {ar.cta.seeProducts}
+            {ui.cta.seeProducts}
           </ButtonLink>
         </Container>
       </section>

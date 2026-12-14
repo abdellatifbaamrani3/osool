@@ -1,1 +1,1 @@
-export { default, metadata } from "@/app/launch/page";
+export { default, generateMetadata } from "@/app/launch/page";

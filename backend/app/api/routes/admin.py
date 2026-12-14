@@ -161,6 +161,8 @@ async def metrics(
 ) -> dict[str, Any]:
     start_dt, end_dt = _range(start, end)
     params = {"start": start_dt, "end": end_dt}
+    # Revenue counts dirham orders only: older ones are in riyals (the *_sar
+    # column names predate the move to Morocco).
 
     event_counts = (
         await db.execute(
@@ -182,8 +184,8 @@ async def metrics(
             text(
                 """
                 SELECT COUNT(*)::int AS orders,
-                       COALESCE(SUM(total_sar), 0)::int AS revenue,
-                       COALESCE(AVG(total_sar), 0)::numeric(10, 2) AS aov,
+                       COALESCE(SUM(total_sar) FILTER (WHERE currency = 'MAD'), 0)::int AS revenue,
+                       COALESCE(AVG(total_sar) FILTER (WHERE currency = 'MAD'), 0)::numeric(10, 2) AS aov,
                        COUNT(*) FILTER (WHERE upsell_accepted = true)::int AS upsell_accepted
                 FROM orders
                 WHERE created_at >= :start AND created_at < :end
@@ -212,7 +214,7 @@ async def metrics(
         await db.execute(
             text(
                 """
-                SELECT product_sku, product_name_ar, SUM(total_units)::int AS units, SUM(line_total_sar)::int AS revenue
+                SELECT product_sku, product_name_ar, SUM(total_units)::int AS units, COALESCE(SUM(line_total_sar) FILTER (WHERE o.currency = 'MAD'), 0)::int AS revenue
                 FROM order_items oi
                 JOIN orders o ON o.id = oi.order_id
                 WHERE o.created_at >= :start AND o.created_at < :end
@@ -230,7 +232,7 @@ async def metrics(
                 """
                 SELECT date_trunc('day', created_at)::date AS day,
                        COUNT(*)::int AS orders,
-                       COALESCE(SUM(total_sar), 0)::int AS revenue
+                       COALESCE(SUM(total_sar) FILTER (WHERE currency = 'MAD'), 0)::int AS revenue
                 FROM orders
                 WHERE created_at >= :start AND created_at < :end
                 GROUP BY day
@@ -304,6 +306,7 @@ async def list_orders(
                 "customer_name": o.customer_name,
                 "phone_e164": o.phone_e164,
                 "total_sar": o.total_sar,
+                "currency": o.currency,
                 "status": o.status.value if hasattr(o.status, "value") else str(o.status),
                 "payment_method": o.payment_method.value if hasattr(o.payment_method, "value") else str(o.payment_method),
                 "upsell_accepted": o.upsell_accepted,

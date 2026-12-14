@@ -2,19 +2,13 @@
 
 import { useState } from "react";
 import { Check, RotateCcw } from "lucide-react";
-import { ar } from "@/content/ar";
-import { home } from "@/content/home";
-import { getProduct, singlePriceSar } from "@/content/products";
+import { AMP, DROPS, SERUM } from "@/content/catalog";
+import { findProduct, singlePriceMad } from "@/content/products";
+import { useContent } from "@/lib/i18n/client";
 import { Container } from "@/components/layout/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { ButtonLink } from "@/components/ui/Button";
 import { LTR } from "@/components/ui/LTR";
-
-const { quiz } = home;
-
-const SERUM = "redensyl-biotin-hair-serum";
-const DROPS = "iron-bisglycinate-drops";
-const AMP = "pdrn-scalp-ampoule";
 
 /**
  * Answer weights, not a lookup table: the second question can override a weak
@@ -79,11 +73,13 @@ function OptionButton({
 }
 
 export function QuickDiagnosis() {
+  const { ui, home, products } = useContent();
+  const { quiz } = home;
   const [a1, setA1] = useState<string | null>(null);
   const [a2, setA2] = useState<string | null>(null);
 
   const answered = a1 !== null && a2 !== null;
-  const product = answered ? getProduct(recommend(a1, a2)) : undefined;
+  const product = answered ? findProduct(products, recommend(a1, a2)) : undefined;
   const step = a1 === null ? 1 : a2 === null ? 2 : 3;
 
   return (
@@ -148,8 +144,8 @@ export function QuickDiagnosis() {
               </h3>
               <p className="mt-1 text-body text-ink-soft">{product.subtitle}</p>
               <p className="mt-3 text-body font-medium text-brand-900">
-                {ar.common.from} <LTR>{singlePriceSar(product)}</LTR>{" "}
-                {ar.common.sar}
+                {ui.common.from} <LTR>{singlePriceMad(product)}</LTR>{" "}
+                {ui.common.currency}
               </p>
 
               <div className="mt-5 flex flex-col gap-3 sm:flex-row">

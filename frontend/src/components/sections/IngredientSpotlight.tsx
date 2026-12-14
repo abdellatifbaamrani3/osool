@@ -1,12 +1,12 @@
 import Link from "next/link";
-import { home } from "@/content/home";
+import { getServerContent } from "@/lib/i18n/server";
 import { Container } from "@/components/layout/Container";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { LTR } from "@/components/ui/LTR";
 
-const { spotlight } = home;
-
-export function IngredientSpotlight() {
+export async function IngredientSpotlight() {
+  const { ui, home } = await getServerContent();
+  const { spotlight } = home;
   return (
     <section id="ingredients" className="section-pad bg-brand-900">
       <Container>
@@ -34,7 +34,7 @@ export function IngredientSpotlight() {
                 </span>
               </div>
 
-              <h3 className="mt-3 text-h3 text-ivory">{item.nameAr}</h3>
+              <h3 className="mt-3 text-h3 text-ivory">{item.title}</h3>
               <p className="mt-2 text-body-sm text-gold-200">{item.what}</p>
 
               <p className="mt-4 rounded-[var(--radius-md)] bg-brand-900/60 p-3 text-body-sm text-gold-200">
@@ -42,7 +42,7 @@ export function IngredientSpotlight() {
               </p>
 
               <p className="mt-auto pt-5 text-body-sm font-medium text-gold-300">
-                {item.inProduct} ←
+                {item.inProduct} {ui.arrow}
               </p>
             </Link>
           ))}

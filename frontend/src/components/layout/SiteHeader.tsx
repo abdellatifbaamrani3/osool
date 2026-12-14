@@ -3,21 +3,22 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Menu, ShoppingBag, X } from "lucide-react";
-import { ar } from "@/content/ar";
+import { useContent } from "@/lib/i18n/client";
 import { Logo } from "@/components/ui/Logo";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 import { useCart } from "@/store/cart";
 import { LTR } from "@/components/ui/LTR";
 import { isLaunchPath } from "@/lib/snapSafe";
 import { usePathname } from "next/navigation";
 
-const links = [
-  { href: "/collection", label: ar.nav.collection },
-  { href: "/#how", label: ar.nav.protocol },
-  { href: "/#proof", label: ar.nav.science },
-  { href: "/#guarantee", label: ar.nav.guarantee },
-];
-
 export function SiteHeader() {
+  const { ui } = useContent();
+  const links = [
+    { href: "/collection", label: ui.nav.collection },
+    { href: "/#how", label: ui.nav.protocol },
+    { href: "/#proof", label: ui.nav.science },
+    { href: "/#guarantee", label: ui.nav.guarantee },
+  ];
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const pathname = usePathname();
@@ -30,11 +31,11 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 border-b border-sand-200/80 bg-ivory/98 transform-gpu shadow-xs">
-      <div className="container-page flex h-[60px] items-center justify-between gap-4 lg:h-[72px]">
+      <div className="container-page flex h-[60px] items-center justify-between gap-2 sm:gap-4 lg:h-[72px]">
         <Logo href={snapSafe ? "/launch" : "/"} />
 
         {snapSafe ? null : (
-          <nav className="hidden items-center gap-7 lg:flex" aria-label="رئيسي">
+          <nav className="hidden items-center gap-7 lg:flex" aria-label={ui.nav.main}>
             {links.map((l) => (
               <Link
                 key={l.href}
@@ -47,20 +48,21 @@ export function SiteHeader() {
           </nav>
         )}
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-0.5 sm:gap-2">
+          <LanguageSwitcher />
           {snapSafe ? null : (
             <Link
               href="/collection"
               className="hidden min-h-11 items-center rounded-[var(--radius-md)] bg-brand-700 px-4 text-body-sm font-medium text-ivory shadow-[var(--shadow-cta)] transition-colors hover:bg-brand-600 md:inline-flex"
               data-cta="header-shop"
             >
-              {ar.cta.seeProducts}
+              {ui.cta.seeProducts}
             </Link>
           )}
           <button
             type="button"
             className="relative inline-flex size-11 items-center justify-center rounded-[var(--radius-md)] text-brand-800 hover:bg-brand-50"
-            aria-label={ar.nav.cart}
+            aria-label={ui.nav.cart}
             onClick={openCart}
             data-cta="header-cart"
           >
@@ -75,7 +77,7 @@ export function SiteHeader() {
             <button
               type="button"
               className="inline-flex size-11 items-center justify-center rounded-[var(--radius-md)] text-brand-800 hover:bg-brand-50 lg:hidden"
-              aria-label={open ? ar.common.close : ar.nav.menu}
+              aria-label={open ? ui.common.close : ui.nav.menu}
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
             >
@@ -91,7 +93,7 @@ export function SiteHeader() {
 
       {open && !snapSafe ? (
         <div className="border-t border-sand-200 bg-ivory lg:hidden">
-          <nav className="container-page flex flex-col gap-1 py-3" aria-label="جوال">
+          <nav className="container-page flex flex-col gap-1 py-3" aria-label={ui.nav.mobile}>
             {links.map((l) => (
               <Link
                 key={l.href}

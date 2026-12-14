@@ -1,5 +1,7 @@
 "use client";
 
+import { CURRENCY } from "@/content/catalog";
+
 export type Attribution = {
   fbclid?: string;
   fbc?: string;
@@ -276,7 +278,7 @@ export function firePurchase(opts: {
   orderNumber?: string;
   contentIds?: string[];
 }) {
-  const currency = opts.currency || "SAR";
+  const currency = opts.currency || CURRENCY;
   whenReady(() => {
     window.fbq?.("track", "Purchase", { value: opts.value, currency }, { eventID: opts.eventId });
     window.ttq?.track(
@@ -308,18 +310,18 @@ export function fireViewContent(sku: string, name: string, value: number) {
     window.fbq?.(
       "track",
       "ViewContent",
-      { content_ids: [sku], content_type: "product", content_name: name, value, currency: "SAR" },
+      { content_ids: [sku], content_type: "product", content_name: name, value, currency: CURRENCY },
       { eventID: id },
     );
     window.ttq?.track(
       "ViewContent",
-      { contents: [{ content_id: sku, content_name: name, price: value }], value, currency: "SAR" },
+      { contents: [{ content_id: sku, content_name: name, price: value }], value, currency: CURRENCY },
       { event_id: id },
     );
     window.snaptr?.("track", "VIEW_CONTENT", {
       item_ids: [sku],
       price: value,
-      currency: "SAR",
+      currency: CURRENCY,
       client_dedup_id: id,
     });
   });

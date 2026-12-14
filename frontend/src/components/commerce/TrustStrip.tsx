@@ -1,15 +1,18 @@
+"use client";
+
 import { Banknote, Package, ShieldCheck, Truck } from "lucide-react";
-import { ar } from "@/content/ar";
+import { useContent } from "@/lib/i18n/client";
 import { Container } from "@/components/layout/Container";
 
-const items = [
-  { icon: Banknote, ...ar.trust.cod },
-  { icon: Truck, ...ar.trust.delivery },
-  { icon: Package, ...ar.trust.discreet },
-  { icon: ShieldCheck, ...ar.trust.guarantee },
-];
-
 export function TrustStrip({ tinted = true }: { tinted?: boolean }) {
+  const { trust } = useContent().ui;
+  const items = [
+    { icon: Banknote, ...trust.cod },
+    { icon: Truck, ...trust.delivery },
+    { icon: Package, ...trust.discreet },
+    { icon: ShieldCheck, ...trust.guarantee },
+  ];
+
   return (
     <section className={tinted ? "bg-brand-50" : "bg-ivory"}>
       <Container className="py-6">

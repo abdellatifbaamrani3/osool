@@ -1,13 +1,13 @@
 /**
- * MaxMind GeoIP Insights gate — KSA only, block VPN / proxy / hosting.
+ * MaxMind GeoIP Insights gate — Morocco only, block VPN / proxy / hosting.
  * Auth: HTTP Basic with account ID + license key (server-only env).
  * Docs: https://dev.maxmind.com/geoip/docs/web-services/
  */
 
 const INSIGHTS_URL = "https://geoip.maxmind.com/geoip/v2.1/insights";
 
-/** National form of 0500 00 0102 — prod order-test bypass. */
-export const ORDER_PHONE_WHITELIST = new Set(["500000102"]);
+/** National form of 06 00 00 01 02 — prod order-test bypass. */
+export const ORDER_PHONE_WHITELIST = new Set(["600000102"]);
 
 export type GeoBlockCode =
   | "geo_blocked"
@@ -130,13 +130,13 @@ function isVpnOrSuspicious(data: InsightsResponse): GeoBlockCode | null {
 function messageFor(code: GeoBlockCode): string {
   switch (code) {
     case "geo_blocked":
-      return "الطلب متاح داخل السعودية فقط";
+      return "الطلب متاح غير داخل المغرب";
     case "vpn_blocked":
-      return "عطل الـ VPN أو البروكسي وأعد المحاولة";
+      return "طفي الـ VPN ولا البروكسي وعاود جرب";
     case "suspicious_ip":
-      return "ما قدرنا نكمل الطلب من هالجهاز — جرّب شبكة ثانية";
+      return "ما قدرناش نكملو الطلب من هاد الشبكة — جرب شبكة أخرى";
     case "ip_unavailable":
-      return "ما قدرنا نتحقق من موقعك — أعد المحاولة";
+      return "ما قدرناش نتأكدو من البلاصة ديالك — عاود جرب";
   }
 }
 
@@ -195,7 +195,7 @@ export async function assertOrderAllowedByIp(
     data.registered_country?.iso_code?.toUpperCase() ??
     null;
 
-  if (country !== "SA") {
+  if (country !== "MA") {
     return {
       ok: false,
       code: "geo_blocked",
