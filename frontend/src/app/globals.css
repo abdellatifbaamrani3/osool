@@ -26,8 +26,8 @@
   --color-urgent: #b3402f;
   --color-urgent-bg: #fbeeeb;
 
-  --font-sans: var(--font-readex), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-aref), var(--font-readex), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-cairo), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-aref), var(--font-cairo), ui-sans-serif, sans-serif;
 
   --text-display: clamp(1.75rem, 4vw, 2.75rem);
   --text-display--line-height: 1.25;
@@ -69,6 +69,12 @@
   html {
     scroll-behavior: smooth;
     -webkit-tap-highlight-color: transparent;
+  }
+
+  /* French and English: Inter for text, Fraunces for titles. */
+  html:lang(fr),
+  html:lang(en) {
+    --font-sans: var(--font-inter), var(--font-cairo), ui-sans-serif, system-ui, sans-serif;
   }
 
   body {
@@ -124,6 +130,19 @@
       transition-duration: 0.01ms !important;
     }
   }
+}
+
+/* Unlayered so the title weight wins over font-* utilities on headings. */
+h1,
+h2,
+h3 {
+  font-weight: 700;
+}
+
+html:lang(fr) :is(h1, h2, h3),
+html:lang(en) :is(h1, h2, h3) {
+  font-family: var(--font-fraunces), var(--font-cairo), ui-serif, Georgia, serif;
+  font-weight: 600;
 }
 
 @layer utilities {

@@ -83,12 +83,12 @@ export function LanguageSwitcher() {
         aria-controls="language-list"
         onClick={() => setOpen((v) => !v)}
         data-cta="lang-menu"
-        className="inline-flex h-11 min-w-[78px] cursor-pointer items-center justify-center gap-2 rounded-full bg-brand-900 px-3.5 text-[14px] font-semibold text-ivory ring-1 ring-brand-700 transition-colors hover:bg-brand-800"
+        className="relative inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-brand-900 px-3 text-[13px] after:absolute after:-inset-1 font-semibold text-ivory ring-1 ring-brand-700 transition-colors hover:bg-brand-800"
       >
         <span lang={active}>{LABELS[active].short}</span>
         <ChevronDown
           aria-hidden
-          className={`size-4 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
+          className={`size-3.5 transition-transform duration-200 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
         />
       </button>
 
@@ -96,7 +96,7 @@ export function LanguageSwitcher() {
         id="language-list"
         dir="ltr"
         aria-label={ui.languageLabel}
-        className={`absolute top-full z-50 mt-2 w-32 origin-top overflow-hidden rounded-[18px] bg-brand-900 shadow-[var(--shadow-lg)] ring-1 ring-brand-700 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
+        className={`absolute top-full z-50 mt-2 w-24 origin-top overflow-hidden rounded-[14px] bg-brand-900 shadow-[var(--shadow-lg)] ring-1 ring-brand-700 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none ${
           lang === "ar" ? "left-0" : "right-0"
         } ${open ? "visible translate-y-0 opacity-100" : "invisible -translate-y-2 opacity-0"}`}
       >
@@ -109,7 +109,7 @@ export function LanguageSwitcher() {
               aria-current={active === code ? "true" : undefined}
               onClick={() => choose(code)}
               data-cta={`lang-${code}`}
-              className={`flex h-11 w-full cursor-pointer items-center px-4 text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-gold-500 ${
+              className={`flex h-10 w-full cursor-pointer items-center justify-center text-[14px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-gold-500 ${
                 active === code ? "bg-white text-brand-900" : "text-ivory hover:bg-brand-700"
               }`}
             >

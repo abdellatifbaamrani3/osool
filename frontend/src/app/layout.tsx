@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Aref_Ruqaa, Readex_Pro } from "next/font/google";
+import { Aref_Ruqaa, Cairo, Fraunces, Inter } from "next/font/google";
 import { ContentProvider } from "@/lib/i18n/client";
 import { dirFor } from "@/lib/i18n/config";
 import { getServerContent } from "@/lib/i18n/server";
@@ -12,12 +12,25 @@ import { AnalyticsProvider } from "@/components/analytics/AnalyticsProvider";
 import { CartProvider } from "@/components/commerce/CartProvider";
 import "./globals.css";
 
-const readex = Readex_Pro({
+const cairo = Cairo({
   subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-readex",
+  variable: "--font-cairo",
   display: "swap",
-  adjustFontFallback: true,
+});
+
+// French and English only, so not preloaded: Arabic is the default language.
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+  preload: false,
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  variable: "--font-fraunces",
+  display: "swap",
+  preload: false,
 });
 
 const arefRuqaa = Aref_Ruqaa({
@@ -66,7 +79,7 @@ export default async function RootLayout({
     <html
       lang={content.lang}
       dir={dirFor(content.lang)}
-      className={`${readex.variable} ${arefRuqaa.variable} h-full antialiased`}
+      className={`${cairo.variable} ${inter.variable} ${fraunces.variable} ${arefRuqaa.variable} h-full antialiased`}
     >
       <head>
         <link rel="preconnect" href="https://api.osool.shop" />

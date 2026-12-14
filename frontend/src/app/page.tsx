@@ -22,18 +22,18 @@ export default async function HomePage() {
     <>
       {/* Hero — copy at start (right), image at end */}
       <section className="overflow-hidden bg-ivory">
-        <Container className="grid items-center gap-10 py-10 lg:grid-cols-2 lg:gap-16 lg:py-20">
-          <div className="order-2 lg:order-1">
+        <Container className="grid items-center gap-8 pt-4 pb-10 lg:grid-cols-2 lg:gap-16 lg:pt-6 lg:pb-14">
+          <div className="order-2 text-center lg:order-1 lg:text-start">
             <p className="text-label font-medium tracking-wide text-gold-600">
               {home.hero.eyebrow}
             </p>
             <h1 className="mt-3 text-display text-balance text-brand-900">
               {home.hero.title}
             </h1>
-            <p className="mt-5 max-w-[38rem] text-body-lg text-ink-soft">
+            <p className="mx-auto mt-5 max-w-[38rem] text-body-lg lg:mx-0 text-ink-soft">
               {home.hero.sub}
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center lg:justify-start">
               <ButtonLink
                 href="#quiz"
                 size="xl"
@@ -54,7 +54,7 @@ export default async function HomePage() {
                 {home.hero.secondaryCta}
               </ButtonLink>
             </div>
-            <ul className="mt-6 flex flex-wrap gap-x-4 gap-y-2">
+            <ul className="mt-6 flex flex-wrap justify-center gap-x-4 gap-y-2 lg:justify-start">
               {home.hero.proofChips.map((chip) => (
                 <li
                   key={chip}
